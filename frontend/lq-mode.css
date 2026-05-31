@@ -1,0 +1,208 @@
+/**
+ * mediCrisis — lq-mode.css
+ * LQ (Low Quality) Mode Overrides.
+ * Goal: Run on ABSOLUTELY ANY device — Chromebook, old laptop, phone, potato.
+ * Strategy: Kill all GPU-expensive effects, replace with CPU-only CSS equivalents.
+ * Applies when: html.lq-mode
+ */
+
+/* ═══════════════════════════════════════════════════════════
+   1. CSS-ONLY GRID BACKGROUND (Removed, WebGL grid now active in LQ)
+   ═══════════════════════════════════════════════════════════ */
+
+/* ═══════════════════════════════════════════════════════════
+   2. HIDE HEAVY CANVASES (but keep grid and main three-canvas)
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode canvas#vid-glow-canvas {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   2.5 BEAUTIFUL FALLBACK BACKGROUND
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode body {
+  background: linear-gradient(135deg, #f6f8f9 0%, #e5ebee 100%) !important;
+  background-image: 
+    radial-gradient(at 0% 0%, hsla(253,16%,7%,0.03) 0, transparent 50%), 
+    radial-gradient(at 50% 0%, hsla(225,39%,30%,0.03) 0, transparent 50%), 
+    radial-gradient(at 100% 100%, hsla(339,49%,30%,0.03) 0, transparent 50%) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   3. KILL ALL BACKDROP-FILTER
+      Most expensive CSS property — forces GPU compositing layers
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode *,
+html.lq-mode *::before,
+html.lq-mode *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Compensate with solid/near-solid backgrounds */
+html.lq-mode .navbar {
+  background: rgba(255,255,255,0.97) !important;
+  box-shadow: 0 1px 8px rgba(0,0,0,0.10) !important;
+}
+
+html.lq-mode .glass,
+html.lq-mode .glass-light,
+html.lq-mode .stat-card,
+html.lq-mode .feature-card,
+html.lq-mode .glass-card {
+  background: rgba(255,255,255,0.96) !important;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06) !important;
+}
+
+html.lq-mode .team-card {
+  background: rgba(255,255,255,0.94) !important;
+}
+
+html.lq-mode .modal-overlay {
+  background: rgba(255,255,255,0.88) !important;
+}
+
+html.lq-mode .modal-glass,
+html.lq-mode #loginModal > div {
+  background: #ffffff !important;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.12) !important;
+}
+
+/* Removed bg-white/* override to preserve translucent HQ backgrounds in LQ */
+
+html.lq-mode .video-overlay {
+  background: rgba(0,0,0,0.45) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   4. KILL will-change
+      Prevents GPU layer creation on non-animated elements
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode * {
+  will-change: auto !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   5. DISABLE HEAVY VISUAL FX
+   ═══════════════════════════════════════════════════════════ */
+
+/* Noise overlay: pure CPU + compositing cost, gone */
+html.lq-mode .noise,
+html.lq-mode .overlay-scanlines {
+  display: none !important;
+}
+
+/* Ripple rings — animation-heavy */
+html.lq-mode .ripple-ring {
+  display: none !important;
+}
+
+/* Shadow cards behind video */
+html.lq-mode .vid-shadow-card {
+  display: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   6. SIMPLIFY ANIMATIONS — still animate, just cheaper
+   ═══════════════════════════════════════════════════════════ */
+
+/* Kill infinite animation loops globally */
+html.lq-mode * {
+  animation-iteration-count: 1 !important;
+}
+
+/* Re-allow specific infinite anims that are needed for UX */
+html.lq-mode .pulse-dot,
+html.lq-mode .loader-ring,
+html.lq-mode .scroll-indicator .mouse::after {
+  animation-iteration-count: infinite !important;
+  animation-duration: 2.5s !important;
+}
+
+/* Cursor spin: skip */
+html.lq-mode #vr-cursor.hover .brackets {
+  animation: none !important;
+}
+
+/* Transition overrides removed to preserve smooth card hover effects */
+
+/* Snap elements — no transition */
+html.lq-mode .progress-fill,
+html.lq-mode .progress-thumb {
+  transition: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   8. CARD HOVER — cheaper effects
+   ═══════════════════════════════════════════════════════════ */
+
+/* Card hover overrides removed so they exactly match HQ mode */
+
+/* ═══════════════════════════════════════════════════════════
+   9. CURSOR — kill mix-blend-mode (forces compositing layer)
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode #vr-cursor {
+  mix-blend-mode: normal !important;
+  border: 1px solid rgba(0,0,0,0.4) !important;
+  border-radius: 4px !important;
+}
+
+html.lq-mode #vr-cursor .crosshair-x,
+html.lq-mode #vr-cursor .crosshair-y,
+html.lq-mode #vr-cursor .cx,
+html.lq-mode #vr-cursor .cy {
+  background: rgba(0,0,0,0.5) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   10. MARQUEE — pause (moving text = constant repaints)
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode .marquee-track {
+  animation-play-state: paused !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   11. HERO PARALLAX — no expensive filter transforms
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode #hero-title {
+  filter: none !important;
+  will-change: auto !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   12. SCORE / RANK GLOW — hide blur-filter pseudos
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode .rank-1::after {
+  display: none !important;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   13. LOADER — simplified
+   ═══════════════════════════════════════════════════════════ */
+html.lq-mode .loading-lines rect {
+  animation: none !important;
+  opacity: 0.4;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   14. SOCIAL ICON HOVERS — restore to match HQ exactly
+       The global transition killer is too aggressive for these
+   ═══════════════════════════════════════════════════════════ */
+
+/* Re-enable transitions on social links specifically */
+html.lq-mode .social-icon,
+html.lq-mode .group\/icon,
+html.lq-mode a.group\/icon {
+  transition: background 0.25s ease, transform 0.25s ease, opacity 0.25s ease !important;
+}
+
+html.lq-mode .social-icon i,
+html.lq-mode a.group\/icon i,
+html.lq-mode .fa-brands {
+  transition: transform 0.25s ease, color 0.25s ease !important;
+}
+
+/* Remaining hover overrides removed to preserve HQ behavior */

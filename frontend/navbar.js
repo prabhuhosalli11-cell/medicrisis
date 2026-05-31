@@ -69,6 +69,11 @@ class MedicrisisNavbar extends HTMLElement {
         </div>
         
         <div class="flex items-center gap-3">
+          <!-- Perf Toggle -->
+          <div class="perf-toggle-container flex items-center gap-1 bg-black/5 rounded-full p-1 border border-black/5 hover-trigger" title="Toggle Performance Mode">
+            <button id="btn-hq-mode" class="px-2 py-1 rounded-full text-[9px] sm:text-[10px] font-bold font-doto tracking-widest transition-all duration-300">HQ</button>
+            <button id="btn-lq-mode" class="px-2 py-1 rounded-full text-[9px] sm:text-[10px] font-bold font-doto tracking-widest transition-all duration-300">LQ</button>
+          </div>
           ${rightContent}
         </div>
       </nav>
@@ -98,6 +103,42 @@ class MedicrisisNavbar extends HTMLElement {
         });
       });
     }
+
+    // Setup Performance Toggle
+    const btnHQ = this.querySelector('#btn-hq-mode');
+    const btnLQ = this.querySelector('#btn-lq-mode');
+    
+    // Dynamically import perf.js to bind toggle
+    import('./perf.js').then(({ setPerfMode, listenPerfToggle }) => {
+      const updateToggleUI = (isHQ) => {
+        if(isHQ) {
+          btnHQ.classList.add('bg-black', 'text-white', 'shadow-md');
+          btnHQ.classList.remove('text-black/40', 'hover:text-black');
+          btnLQ.classList.remove('bg-black', 'text-white', 'shadow-md');
+          btnLQ.classList.add('text-black/40', 'hover:text-black');
+        } else {
+          btnLQ.classList.add('bg-black', 'text-white', 'shadow-md');
+          btnLQ.classList.remove('text-black/40', 'hover:text-black');
+          btnHQ.classList.remove('bg-black', 'text-white', 'shadow-md');
+          btnHQ.classList.add('text-black/40', 'hover:text-black');
+        }
+      };
+      
+      // Init UI state (it might be set by the inline script already)
+      let initialIsHQ = document.documentElement.classList.contains('hq-mode');
+      if(!initialIsHQ && !document.documentElement.classList.contains('lq-mode')) {
+         // Fallback if script hasn't decided yet, default to true visually
+         initialIsHQ = true; 
+      }
+      updateToggleUI(initialIsHQ);
+      
+      // Bind clicks
+      btnHQ.addEventListener('click', () => setPerfMode(true));
+      btnLQ.addEventListener('click', () => setPerfMode(false));
+      
+      // Listen for changes
+      listenPerfToggle(updateToggleUI);
+    }).catch(e => console.warn('Could not load perf.js for toggle', e));
   }
 }
 

@@ -51,7 +51,7 @@
 
     /* ─── VR Surgical Reticle Cursor ─── */
     * {
-      cursor: none !important;
+      /* cursor restored */
     }
 
     #vr-cursor {
@@ -64,7 +64,7 @@
       z-index: 9999;
       transform: translate(-50%, -50%);
       filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
-      transition: width 0.3s, height 0.3s;
+      transition: none;
     }
 
     #vr-cursor .crosshair-x {
@@ -75,7 +75,7 @@
       height: 1px;
       background: rgba(255, 255, 255, 0.8);
       transform: translateY(-50%);
-      transition: all 0.3s;
+      transition: none;
     }
 
     #vr-cursor .crosshair-y {
@@ -86,7 +86,7 @@
       width: 1px;
       background: rgba(255, 255, 255, 0.8);
       transform: translateX(-50%);
-      transition: all 0.3s;
+      transition: none;
     }
 
     #vr-cursor .brackets {
@@ -95,7 +95,7 @@
       border: 1px solid rgba(255, 255, 255, 0.4);
       border-radius: 4px;
       clip-path: polygon(0 0, 20% 0, 20% 100%, 0 100%, 0 0, 100% 0, 100% 100%, 80% 100%, 80% 0, 100% 0);
-      transition: all 0.3s;
+      transition: none;
     }
 
     #vr-cursor.hover {
@@ -187,11 +187,11 @@
       transition: opacity 0.8s
     }
 
-    .loading-lines rect {
+    .loading-lines rect:nth-child(-n+6) {
       animation: enterBrain 1.5s infinite ease-in-out;
     }
 
-    .loading-lines rect:nth-child(even) {
+    .loading-lines rect:nth-child(-n+6):nth-child(even) {
       animation-delay: 0.7s;
     }
 
@@ -723,6 +723,26 @@
       .vol-row { display: none; }
     }
   </style>
+
+  <!-- Perf Mode Styles -->
+  <link rel="stylesheet" href="hq-mode.css">
+  <link rel="stylesheet" href="lq-mode.css">
+  <!-- Perf Initialization -->
+  <script type="module">
+    import { getPerfMode, applyPerfMode } from './perf.js';
+    
+    // Quick synchronous check to avoid unstyled flash
+    try {
+      const stored = localStorage.getItem('medicrisis_perf_mode');
+      if (stored === 'HQ') document.documentElement.classList.add('hq-mode');
+      else if (stored === 'LQ') document.documentElement.classList.add('lq-mode');
+    } catch(e) {}
+
+    // Async heuristic check if no stored preference (or to validate)
+    getPerfMode().then(isHQ => {
+      applyPerfMode(isHQ);
+    });
+  </script>
 </head>
 
 <body>
@@ -934,7 +954,7 @@
     ═══════════════════════════════════════════ */
     const gridVS = `varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position,1.0);}`;
     const gridFS = `
-uniform float uTime; uniform vec2 uMouse,uResolution; varying vec2 vUv;
+uniform float uTime; uniform vec2 uMouse,uResolution; uniform float uIsLQ; varying vec2 vUv;
 void main(){
   float a=uResolution.x/uResolution.y, gs=35.0;
   vec2 uv=vec2(vUv.x*a,vUv.y)*gs;
@@ -951,7 +971,11 @@ void main(){
   vec3 bg=vec3(1.);
   vec3 ln=vec3(0.);
   float la=0.15+push*.7; /* Reduced base alpha, much brighter on hover (push) */
-  gl_FragColor=vec4(mix(bg,ln,o*la),1.);
+  float alpha = 1.0;
+  if (uIsLQ > 0.5) {
+     alpha = 0.15 + smoothstep(12.0, 0.0, dm) * 0.4;
+  }
+  gl_FragColor=vec4(mix(bg,ln,o*la), alpha);
 }`;
 
     let scene, camera, renderer, gridMesh, gridRT, bgScene, bgCamera;
@@ -961,7 +985,8 @@ void main(){
     function initThree() {
       try {
         const canvas = document.getElementById('three-canvas');
-        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" , alpha: true });
+    renderer.setClearColor(0x000000, 0);
         renderer.setSize(innerWidth, innerHeight);
         renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
         renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1027,7 +1052,7 @@ void main(){
       mouse.x = (e.clientX / innerWidth) * 2 - 1;
       mouse.y = -(e.clientY / innerHeight) * 2 + 1;
       mouseSpeed = Math.min(Math.abs(e.movementX) + Math.abs(e.movementY), 50);
-      cx = e.clientX; cy = e.clientY;
+      cx = e.clientX; cy = e.clientY; vrCursor.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
     });
 
     /* ═══════════════════════════════════════════
@@ -1042,9 +1067,7 @@ void main(){
       effects: true
     });
 
-    gsap.ticker.add(() => {
-      gsap.set(vrCursor, { x: cx, y: cy });
-    });
+    
 
     /* ─── Cursor hover states ─── */
     function bindCursorHovers(root) {

@@ -19,7 +19,7 @@
       margin: 0;
       padding: 0;
       box-sizing: border-box;
-      cursor: none !important
+      /* cursor restored */
     }
 
     body {
@@ -173,6 +173,26 @@
       line-height: 1.75
     }
   </style>
+
+  <!-- Perf Mode Styles -->
+  <link rel="stylesheet" href="hq-mode.css">
+  <link rel="stylesheet" href="lq-mode.css">
+  <!-- Perf Initialization -->
+  <script type="module">
+    import { getPerfMode, applyPerfMode } from './perf.js';
+    
+    // Quick synchronous check to avoid unstyled flash
+    try {
+      const stored = localStorage.getItem('medicrisis_perf_mode');
+      if (stored === 'HQ') document.documentElement.classList.add('hq-mode');
+      else if (stored === 'LQ') document.documentElement.classList.add('lq-mode');
+    } catch(e) {}
+
+    // Async heuristic check if no stored preference (or to validate)
+    getPerfMode().then(isHQ => {
+      applyPerfMode(isHQ);
+    });
+  </script>
 </head>
 
 <body class="overflow-x-hidden">
@@ -369,16 +389,24 @@
   <script type="module">
     import * as THREE from 'three';
     const gridVS = `varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position,1.0);}`;
-    const gridFS = `uniform float uTime; uniform vec2 uMouse,uResolution; varying vec2 vUv;
-void main(){float a=uResolution.x/uResolution.y,gs=35.0;vec2 uv=vec2(vUv.x*a,vUv.y)*gs;vec2 mg=vec2((uMouse.x*.5+.5)*a,uMouse.y*.5+.5)*gs;vec2 cid=floor(uv),cc=cid+.5;float dm=distance(cc,mg);float wave=sin(dm*1.2-uTime*3.)*.06*smoothstep(12.,0.,dm);float push=smoothstep(8.,0.,dm);vec2 pd=normalize(cc-mg+.001);vec2 cl=fract(uv)-pd*push*.18-pd*wave;float hs=(.85-push*.2)*.5,bw=.025;vec2 fc=abs(cl-.5);float o=step(fc.x,hs)*step(fc.y,hs)-step(fc.x,hs-bw)*step(fc.y,hs-bw);vec3 bg=vec3(1.);vec3 ln=mix(vec3(0.82),vec3(0.55),push);float la=0.5+push*.5;gl_FragColor=vec4(mix(bg,ln,o*la),1.);}`;
+    const gridFS = `uniform float uTime; uniform vec2 uMouse,uResolution; uniform float uIsLQ; varying vec2 vUv;
+void main(){float a=uResolution.x/uResolution.y,gs=35.0;vec2 uv=vec2(vUv.x*a,vUv.y)*gs;vec2 mg=vec2((uMouse.x*.5+.5)*a,uMouse.y*.5+.5)*gs;vec2 cid=floor(uv),cc=cid+.5;float dm=distance(cc,mg);float wave=sin(dm*1.2-uTime*3.)*.06*smoothstep(12.,0.,dm);float push=smoothstep(8.,0.,dm);vec2 pd=normalize(cc-mg+.001);vec2 cl=fract(uv)-pd*push*.18-pd*wave;float hs=(.85-push*.2)*.5,bw=.025;vec2 fc=abs(cl-.5);float o=step(fc.x,hs)*step(fc.y,hs)-step(fc.x,hs-bw)*step(fc.y,hs-bw);vec3 bg=vec3(1.);vec3 ln=mix(vec3(0.82),vec3(0.55),push);float la=0.5+push*.5;float alpha = 1.0;
+  if (uIsLQ > 0.5) {
+     alpha = 0.15 + smoothstep(12.0, 0.0, dm) * 0.4;
+  }
+  gl_FragColor=vec4(mix(bg,ln,o*la), alpha);}`;
     const canvas = document.getElementById('grid-canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false , alpha: true });
+    renderer.setClearColor(0x000000, 0);
     renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
     const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mouse = new THREE.Vector2();
-    const mat = new THREE.ShaderMaterial({ vertexShader: gridVS, fragmentShader: gridFS, uniforms: { uTime: { value: 0 }, uMouse: { value: new THREE.Vector2() }, uResolution: { value: new THREE.Vector2(innerWidth, innerHeight) } }, depthWrite: false, depthTest: false });
+    const mat = new THREE.ShaderMaterial({ vertexShader: gridVS, fragmentShader: gridFS, uniforms: { uTime: { value: 0 }, uMouse: { value: new THREE.Vector2() }, uResolution: { value: new THREE.Vector2(innerWidth, innerHeight) }, uIsLQ: { value: document.documentElement.classList.contains('lq-mode') ? 1.0 : 0.0 } }, depthWrite: false, depthTest: false, transparent: true });
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); mesh.frustumCulled = false; scene.add(mesh);
     const clock = new THREE.Clock();
-    addEventListener('mousemove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = -(e.clientY / innerHeight) * 2 + 1; });
+    window.addEventListener('performanceModeChanged', (e) => {
+      mat.uniforms.uIsLQ.value = e.detail.isHQ ? 0.0 : 1.0;
+    });
+    addEventListener('mousemove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = -(e.clientY / innerHeight) * 2 + 1; if(typeof mat !== 'undefined' && mat.uniforms && mat.uniforms.uMouse) mat.uniforms.uMouse.value.copy(mouse); });
     addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); mat.uniforms.uResolution.value.set(innerWidth, innerHeight); });
     (function animate() { requestAnimationFrame(animate); mat.uniforms.uTime.value = clock.getElapsedTime(); mat.uniforms.uMouse.value.copy(mouse); renderer.render(scene, camera); })();
   </script>

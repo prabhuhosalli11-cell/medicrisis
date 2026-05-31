@@ -22,6 +22,26 @@
   </style>
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170/build/three.module.js"}}</script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+
+  <!-- Perf Mode Styles -->
+  <link rel="stylesheet" href="hq-mode.css">
+  <link rel="stylesheet" href="lq-mode.css">
+  <!-- Perf Initialization -->
+  <script type="module">
+    import { getPerfMode, applyPerfMode } from './perf.js';
+    
+    // Quick synchronous check to avoid unstyled flash
+    try {
+      const stored = localStorage.getItem('medicrisis_perf_mode');
+      if (stored === 'HQ') document.documentElement.classList.add('hq-mode');
+      else if (stored === 'LQ') document.documentElement.classList.add('lq-mode');
+    } catch(e) {}
+
+    // Async heuristic check if no stored preference (or to validate)
+    getPerfMode().then(isHQ => {
+      applyPerfMode(isHQ);
+    });
+  </script>
 </head>
 <body>
   <canvas id="gl-canvas"></canvas>
@@ -31,7 +51,8 @@
     import * as THREE from 'three';
 
     const canvas = document.getElementById('gl-canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true , alpha: true });
+    renderer.setClearColor(0x000000, 0);
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 
@@ -154,6 +175,9 @@
     scene.add(mesh);
 
     const clock = new THREE.Clock();
+    window.addEventListener('performanceModeChanged', (e) => {
+      mat.uniforms.uIsLQ.value = e.detail.isHQ ? 0.0 : 1.0;
+    });
     (function animate() {
       requestAnimationFrame(animate);
       uniforms.uTime.value = clock.getElapsedTime();

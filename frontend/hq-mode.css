@@ -1,0 +1,95 @@
+/**
+ * mediCrisis — hq-mode.css
+ * HQ Mode Adaptive Optimizations.
+ * Goal: Keep ALL visual fidelity, but use GPU layers strategically.
+ * Applies when: html.hq-mode
+ *
+ * Strategy:
+ * - Promote ONLY elements that actually move (will-change: transform)
+ * - Use CSS contain to limit repaint scope
+ * - Avoid layer explosion (no will-change on static glass panels)
+ */
+
+/* Promote only the canvas that renders every frame */
+html.hq-mode #three-canvas,
+html.hq-mode #grid-canvas {
+  will-change: contents;
+}
+
+/* VR cursor: GPU-composited for smooth tracking */
+html.hq-mode #vr-cursor {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+/* Marquee: isolated compositing */
+html.hq-mode .marquee-track {
+  will-change: transform;
+  contain: layout style;
+}
+
+/* Navbar: promote for smooth fixed positioning */
+html.hq-mode .navbar {
+  will-change: transform, opacity;
+  contain: layout style;
+}
+
+/* Static glass panels: NO will-change — avoids unnecessary layers */
+html.hq-mode .glass,
+html.hq-mode .glass-light,
+html.hq-mode .stat-card,
+html.hq-mode .glass-card,
+html.hq-mode .modal-glass {
+  will-change: auto;
+}
+
+/* Feature cards: contain to limit repaint scope, promote only on hover */
+html.hq-mode .feature-card {
+  will-change: auto;
+  contain: layout style;
+}
+html.hq-mode .feature-card:hover {
+  will-change: transform;
+}
+
+/* Team cards: contain repaints within card boundary */
+html.hq-mode .team-card {
+  contain: layout style paint;
+}
+
+/* Player rows: contain repaints */
+html.hq-mode .player-row {
+  contain: layout style;
+  will-change: auto;
+}
+html.hq-mode .player-row:hover {
+  will-change: transform;
+}
+
+/* Loader: isolated layer during loading, auto after */
+html.hq-mode #loader {
+  will-change: opacity;
+  contain: strict;
+}
+
+/* Scrollable containers: use GPU for smooth scrolling */
+html.hq-mode .scroll-container,
+html.hq-mode .scroll-table,
+html.hq-mode [data-lenis-container] {
+  contain: layout style paint;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Modal: isolated compositing layer */
+html.hq-mode .modal-overlay {
+  contain: layout style paint;
+  will-change: opacity;
+}
+
+/* Charts: no layer promotion needed */
+html.hq-mode canvas#timeSeriesChart,
+html.hq-mode canvas#trendChart {
+  contain: strict;
+  will-change: auto;
+}

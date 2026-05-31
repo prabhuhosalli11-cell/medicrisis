@@ -14,10 +14,16 @@ let cellInstancedMesh, dummy = new THREE.Object3D();
 let isRendering = true;
 let cellData = [];
 
+// ═══ TEXT PARTICLE VARIABLES ═══
+let textRenderer, textScene, textCamera;
+let textInstancedMesh, textMaterial;
+let textHeadlineEl;
+let globalMouseX = -9999, globalMouseY = -9999;
+
 // ── GRID SHADER ──
 const gridVS = `varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position,1.0);}`;
 const gridFS = `
-uniform float uTime; uniform vec2 uMouse,uResolution; varying vec2 vUv;
+uniform float uTime; uniform vec2 uMouse,uResolution; uniform float uIsLQ; varying vec2 vUv;
 void main(){
   float a=uResolution.x/uResolution.y, gs=35.0;
   vec2 uv=vec2(vUv.x*a,vUv.y)*gs;
@@ -34,7 +40,13 @@ void main(){
   vec3 bg=vec3(1.);
   vec3 ln=vec3(0.);
   float la=0.5+push*.5;
-  gl_FragColor=vec4(mix(bg,ln,o*la),1.);
+  
+  float alpha = 1.0;
+  if (uIsLQ > 0.5) {
+     alpha = 0.15 + smoothstep(12.0, 0.0, dm) * 0.4;
+  }
+  
+  gl_FragColor=vec4(mix(bg,ln,o*la), alpha);
 }`;
 
 function createGrid() {
@@ -42,9 +54,10 @@ function createGrid() {
     vertexShader: gridVS, fragmentShader: gridFS,
     uniforms: {
       uTime: { value: 0 }, uMouse: { value: new THREE.Vector2() },
-      uResolution: { value: new THREE.Vector2(innerWidth, innerHeight) }
+      uResolution: { value: new THREE.Vector2(innerWidth, innerHeight) },
+      uIsLQ: { value: document.documentElement.classList.contains('lq-mode') ? 1.0 : 0.0 }
     },
-    depthWrite: false, depthTest: false
+    depthWrite: false, depthTest: false, transparent: true
   });
   gridMesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m);
   gridMesh.frustumCulled = false;
@@ -53,7 +66,8 @@ function createGrid() {
 
 function initRenderer() {
   const c = document.getElementById('three-canvas');
-  renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true });
+  renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true, alpha: true });
+  renderer.setClearColor(0x000000, 0);
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -140,8 +154,10 @@ function loadModel() {
         const b = new THREE.DirectionalLight(0xffffff, .3); b.position.set(0, 5, -10); scene.add(b);
       }
 
+      const isLQ = document.documentElement.classList.contains('lq-mode');
+
       // ═══ CHROMATIC DISPERSION + IRIDESCENCE GLASS ═══
-      glassMat = new THREE.MeshPhysicalMaterial({
+      const hqGlassMat = new THREE.MeshPhysicalMaterial({
         color: 0xffffff,
         metalness: 0,
         roughness: 0.2,
@@ -159,8 +175,18 @@ function loadModel() {
         side: THREE.DoubleSide,
       });
 
-      // Inject per-node micro-pulse
-      glassMat.onBeforeCompile = (shader) => {
+      const lqGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        metalness: 0.2,
+        roughness: 0.4,
+        transmission: 0.0,
+        transparent: true,
+        opacity: 0.3,
+        side: THREE.DoubleSide,
+      });
+
+      // Inject per-node micro-pulse to HQ material
+      hqGlassMat.onBeforeCompile = (shader) => {
         shader.uniforms.uTime = { value: 0 };
         shader.vertexShader = 'uniform float uTime;\n' + shader.vertexShader;
         shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `
@@ -174,14 +200,28 @@ function loadModel() {
         shaderRefs.push(shader);
       };
 
+      // Also inject for LQ material just in case
+      lqGlassMat.onBeforeCompile = hqGlassMat.onBeforeCompile;
+
+      // Listen for toggle to swap dynamically
+      window.addEventListener('performanceModeChanged', (e) => {
+        const isHQ = e.detail.isHQ;
+        dnaMeshes.forEach(m => {
+          m.material = isHQ ? hqGlassMat : lqGlassMat;
+        });
+        if (gridMesh) gridMesh.material.uniforms.uIsLQ.value = isHQ ? 0.0 : 1.0;
+      });
+
       model.traverse(c => {
         if (c.isMesh) {
-          c.material = glassMat.clone();
-          c.material.onBeforeCompile = glassMat.onBeforeCompile;
+          c.material = isLQ ? lqGlassMat : hqGlassMat;
           c.castShadow = true;
           dnaMeshes.push(c);
         }
       });
+
+      glassMat = hqGlassMat; // For the mouse speed dispersion update reference in animate()
+
 
       scene.add(model); dnaModel = model;
       console.log(`[mediCrisis] DNA: ${dnaMeshes.length} meshes`);
@@ -323,6 +363,15 @@ function initScrollAnimations() {
     cellInstancedMesh.setMatrixAt(i, dummy.matrix);
   }
   scene.add(cellInstancedMesh);
+
+  if (document.documentElement.classList.contains('lq-mode')) {
+    cellInstancedMesh.visible = false;
+  }
+
+  // Extend performanceModeChanged listener to cells
+  window.addEventListener('performanceModeChanged', (e) => {
+    if (cellInstancedMesh) cellInstancedMesh.visible = e.detail.isHQ;
+  });
 }
 
 function animate() {
@@ -347,7 +396,7 @@ function animate() {
   }
 
   // Animate InstancedMesh Cells
-  if (cellInstancedMesh) {
+  if (cellInstancedMesh && cellInstancedMesh.visible) {
     for (let i = 0; i < 800; i++) {
       const data = cellData[i];
       data.y += data.speed * 0.2;
@@ -361,13 +410,33 @@ function animate() {
     cellInstancedMesh.instanceMatrix.needsUpdate = true;
   }
 
-  // Render grid to RT for transmission refraction
-  renderer.setRenderTarget(gridRT);
-  renderer.render(bgScene, bgCamera);
-  renderer.setRenderTarget(null);
-  scene.background = gridRT.texture;
+  if (textMaterial && textHeadlineEl && textRenderer) {
+    const rect = textHeadlineEl.getBoundingClientRect();
+    const localX = globalMouseX - (rect.left + rect.width / 2);
+    const localY = -(globalMouseY - (rect.top + rect.height / 2));
+    textMaterial.uniforms.uMouse.value.set(localX, localY);
+    textMaterial.uniforms.uTime.value = t;
+    textRenderer.render(textScene, textCamera);
+  }
 
-  renderer.render(scene, camera);
+  const isLQ = document.documentElement.classList.contains('lq-mode');
+
+  if (isLQ) {
+    // LQ Mode: Skip render target pass to save massive fill rate
+    renderer.autoClear = false;
+    renderer.clear();
+    renderer.render(bgScene, bgCamera);
+    scene.background = null;
+    renderer.render(scene, camera);
+    renderer.autoClear = true;
+  } else {
+    // HQ Mode: Render grid to RT for transmission refraction
+    renderer.setRenderTarget(gridRT);
+    renderer.render(bgScene, bgCamera);
+    renderer.setRenderTarget(null);
+    scene.background = gridRT.texture;
+    renderer.render(scene, camera);
+  }
 }
 
 function onResize() {
@@ -375,6 +444,18 @@ function onResize() {
   renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
   if (gridMesh) gridMesh.material.uniforms.uResolution.value.set(innerWidth, innerHeight);
   gridRT.setSize(innerWidth, innerHeight);
+  
+  if (textHeadlineEl && textRenderer && textCamera) {
+    const rect = textHeadlineEl.getBoundingClientRect();
+    const w = Math.ceil(rect.width) + 40;
+    const h = Math.ceil(rect.height);
+    textRenderer.setSize(w, h);
+    textCamera.left = w / -2;
+    textCamera.right = w / 2;
+    textCamera.top = h / 2;
+    textCamera.bottom = h / -2;
+    textCamera.updateProjectionMatrix();
+  }
 }
 
 function hideLoader() {
@@ -393,6 +474,17 @@ async function init() {
   bgScene.add(createGrid());
   try { await loadModel() } catch (e) { console.error('[mediCrisis] loadModel failed:', e) }
   try { initScrollAnimations(); } catch (e) { console.error('[mediCrisis] initScrollAnimations failed:', e); }
+  
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      try { initTextParticleEffect(); } catch (e) { console.error('[mediCrisis] initTextParticleEffect failed:', e); }
+    });
+  } else {
+    setTimeout(() => {
+      try { initTextParticleEffect(); } catch (e) { console.error('[mediCrisis] initTextParticleEffect failed:', e); }
+    }, 500);
+  }
+  
   animate(); hideLoader();
   addEventListener('resize', onResize);
 
@@ -403,11 +495,11 @@ async function init() {
     mouse.x = (e.clientX / innerWidth) * 2 - 1;
     mouse.y = -(e.clientY / innerHeight) * 2 + 1;
     mouseSpeed = Math.min(Math.abs(e.movementX) + Math.abs(e.movementY), 50);
-    cx = e.clientX; cy = e.clientY;
+    globalMouseX = e.clientX; 
+    globalMouseY = e.clientY;
+    cx = e.clientX; cy = e.clientY; vrCursor.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
   });
-  gsap.ticker.add(() => {
-    gsap.set(vrCursor, { x: cx, y: cy });
-  });
+
 
   // VR Cursor Hover States
   document.querySelectorAll('a, button, .magnetic-btn, .feature-card').forEach(el => {
@@ -428,3 +520,155 @@ async function init() {
   console.log('[mediCrisis] Ready ✓');
 }
 document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', init) : init();
+
+// ═══ PARTICLE TEXT EFFECT ═══
+function initTextParticleEffect() {
+  textHeadlineEl = document.getElementById('hero-headline');
+  if (!textHeadlineEl) return;
+
+  textHeadlineEl.style.position = 'relative';
+  textHeadlineEl.style.color = 'transparent';
+  textHeadlineEl.querySelectorAll('span').forEach(s => s.style.color = 'transparent');
+
+  const canvas = document.createElement('canvas');
+  canvas.style.position = 'absolute';
+  canvas.style.top = '0';
+  canvas.style.left = '0';
+  canvas.style.width = '100%';
+  canvas.style.height = '100%';
+  canvas.style.pointerEvents = 'none'; 
+  textHeadlineEl.appendChild(canvas);
+
+  const rect = textHeadlineEl.getBoundingClientRect();
+  const w = Math.ceil(rect.width) + 40;
+  const h = Math.ceil(rect.height);
+
+  textRenderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  textRenderer.setSize(w, h);
+  textRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  textRenderer.setClearColor(0x000000, 0);
+
+  textScene = new THREE.Scene();
+  textCamera = new THREE.OrthographicCamera(w / -2, w / 2, h / 2, h / -2, 0.1, 1000);
+  textCamera.position.z = 100;
+
+  const offCanvas = document.createElement('canvas');
+  offCanvas.width = w;
+  offCanvas.height = h;
+  const ctx = offCanvas.getContext('2d', { willReadFrequently: true });
+  
+  ctx.fillStyle = '#000000';
+  ctx.fillRect(0, 0, w, h);
+  
+  const style = window.getComputedStyle(textHeadlineEl);
+  ctx.font = `${style.fontWeight} ${parseFloat(style.fontSize)}px ${style.fontFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+
+  const fontSize = parseFloat(style.fontSize);
+  const lineHeight = fontSize * 0.95; 
+
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('PRACTICE.', 0, 0);
+  ctx.fillText('PERFECT.', 0, lineHeight);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.fillText('PERFORM.', 0, lineHeight * 2);
+
+  const imgData = ctx.getImageData(0, 0, w, h).data;
+  const step = 2; 
+  const coords = [];
+  
+  for (let y = 0; y < h; y += step) {
+    for (let x = 0; x < w; x += step) {
+      const idx = (y * w + x) * 4;
+      const r = imgData[idx];
+      const a = imgData[idx+3];
+      if (r > 30) { 
+        const cx = x - w / 2;
+        const cy = -(y - h / 2);
+        coords.push({ x: cx, y: cy, a: r / 255 });
+      }
+    }
+  }
+
+  const count = coords.length;
+  const geo = new THREE.BoxGeometry(1.2, 1.2, 1.2);
+  const alphaArr = new Float32Array(count);
+  
+  textMaterial = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uMouse: { value: new THREE.Vector2(0, 0) },
+      uHoverState: { value: 0.0 }
+    },
+    vertexShader: `
+      uniform float uTime;
+      uniform vec2 uMouse;
+      uniform float uHoverState;
+      attribute float aAlpha;
+      varying float vAlpha;
+      
+      void main() {
+        vAlpha = aAlpha;
+        vec3 targetPos = (instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        vec3 pos = position + targetPos;
+        
+        float dist = distance(targetPos.xy, uMouse);
+        float maxDist = 70.0;
+        if (dist < maxDist) {
+          float rand = fract(sin(dot(targetPos.xy, vec2(12.9898, 78.233))) * 43758.5453);
+          float rand2 = fract(sin(dot(targetPos.xy, vec2(39.346, 11.135))) * 43758.5453);
+          
+          vec2 dir = normalize(targetPos.xy - uMouse);
+          vec2 scatterDir = normalize(vec2(rand - 0.5, rand2 - 0.5));
+          vec2 finalDir = normalize(mix(dir, scatterDir, 0.8));
+          
+          float force = pow((maxDist - dist) / maxDist, 1.5);
+          pos.xy += finalDir * force * (10.0 + rand * 20.0); 
+          pos.z += force * (5.0 + rand2 * 15.0);
+        }
+        
+        if (dist < 40.0) {
+          float wave = sin(dist * 0.15 - uTime * 5.0) * 1.2 * uHoverState;
+          pos.y += wave;
+          pos.z += wave;
+        }
+        
+        gl_Position = projectionMatrix * viewMatrix * vec4(pos, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying float vAlpha;
+      void main() {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, vAlpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false
+  });
+  
+  geo.setAttribute('aAlpha', new THREE.InstancedBufferAttribute(alphaArr, 1));
+  
+  textInstancedMesh = new THREE.InstancedMesh(geo, textMaterial, count);
+  const dummy = new THREE.Object3D();
+  
+  for (let i = 0; i < count; i++) {
+    const c = coords[i];
+    dummy.position.set(c.x, c.y, 0);
+    dummy.updateMatrix();
+    textInstancedMesh.setMatrixAt(i, dummy.matrix);
+    alphaArr[i] = c.a;
+  }
+  
+  textInstancedMesh.instanceMatrix.needsUpdate = true;
+  geo.attributes.aAlpha.needsUpdate = true;
+  
+  textScene.add(textInstancedMesh);
+  
+  textHeadlineEl.addEventListener('mouseenter', () => {
+    gsap.to(textMaterial.uniforms.uHoverState, { value: 1.0, duration: 0.5 });
+  });
+  textHeadlineEl.addEventListener('mouseleave', () => {
+    gsap.to(textMaterial.uniforms.uHoverState, { value: 0.0, duration: 0.5 });
+  });
+}

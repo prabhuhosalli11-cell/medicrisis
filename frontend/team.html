@@ -46,7 +46,7 @@
       margin: 0;
       padding: 0;
       box-sizing: border-box;
-      cursor: none !important;
+      /* cursor restored */
     }
 
     html.lenis,
@@ -105,7 +105,7 @@
 
     /* Unique VR Surgical Reticle Cursor */
     * {
-      cursor: none !important;
+      /* cursor restored */
     }
 
     #vr-cursor {
@@ -118,7 +118,7 @@
       z-index: 9999;
       transform: translate(-50%, -50%);
       mix-blend-mode: difference;
-      transition: width 0.3s, height 0.3s;
+      transition: none;
     }
 
     #vr-cursor .crosshair-x {
@@ -129,7 +129,7 @@
       height: 1px;
       background: rgba(255, 255, 255, 0.8);
       transform: translateY(-50%);
-      transition: all 0.3s;
+      transition: none;
     }
 
     #vr-cursor .crosshair-y {
@@ -140,7 +140,7 @@
       width: 1px;
       background: rgba(255, 255, 255, 0.8);
       transform: translateX(-50%);
-      transition: all 0.3s;
+      transition: none;
     }
 
     #vr-cursor .brackets {
@@ -149,7 +149,7 @@
       border: 1px solid rgba(255, 255, 255, 0.4);
       border-radius: 4px;
       clip-path: polygon(0 0, 20% 0, 20% 100%, 0 100%, 0 0, 100% 0, 100% 100%, 80% 100%, 80% 0, 100% 0);
-      transition: all 0.3s;
+      transition: none;
     }
 
     #vr-cursor.hover {
@@ -304,7 +304,9 @@
       will-change: transform;
     }
 
-    .team-card:hover { border-color: rgba(255, 255, 255, 0.8); box-shadow: 0 0 20px rgba(255,255,255,0.4);
+    .team-card:hover {
+      border-color: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
       background: rgba(255, 255, 255, 0.6);
       box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
       z-index: 2;
@@ -338,7 +340,7 @@
     .card-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(to top, rgba(0, 0, 0, 0.4) 0%, rgba(0,0,0,0.4) 20%, transparent 100%);
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.4) 20%, transparent 100%);
       opacity: 0;
       transition: opacity 0.5s ease;
       display: flex;
@@ -371,7 +373,10 @@
     }
 
     .card-info .name {
-      font-size: 1.25rem; font-family: 'Inter', sans-serif; text-transform: uppercase; letter-spacing: -0.02em;
+      font-size: 1.25rem;
+      font-family: 'Inter', sans-serif;
+      text-transform: uppercase;
+      letter-spacing: -0.02em;
       font-weight: 800;
       letter-spacing: -0.03em;
       line-height: 1.2;
@@ -418,7 +423,7 @@
       padding: 0 2rem;
       color: transparent;
       -webkit-text-stroke: 1px rgba(0, 0, 0, 0.15);
-      transition: all 0.3s;
+      transition: none;
     }
 
     .marquee-track span:hover {
@@ -445,6 +450,26 @@
     }
   </style>
   <script src="navbar.js"></script>
+
+  <!-- Perf Mode Styles -->
+  <link rel="stylesheet" href="hq-mode.css">
+  <link rel="stylesheet" href="lq-mode.css">
+  <!-- Perf Initialization -->
+  <script type="module">
+    import { getPerfMode, applyPerfMode } from './perf.js';
+
+    // Quick synchronous check to avoid unstyled flash
+    try {
+      const stored = localStorage.getItem('medicrisis_perf_mode');
+      if (stored === 'HQ') document.documentElement.classList.add('hq-mode');
+      else if (stored === 'LQ') document.documentElement.classList.add('lq-mode');
+    } catch (e) { }
+
+    // Async heuristic check if no stored preference (or to validate)
+    getPerfMode().then(isHQ => {
+      applyPerfMode(isHQ);
+    });
+  </script>
 </head>
 
 <body>
@@ -503,31 +528,47 @@
           <div class="card-overlay">
             <div class="bio">
               <div class="flex flex-nowrap gap-1 mb-4 group/skills justify-center">
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Unity</span>
-                  <i class="fa-brands fa-unity col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Unity</span>
+                  <i
+                    class="fa-brands fa-unity col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Blender</span>
-                  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0 h-0 opacity-0 transition-all duration-300 group-hover/tag:w-[48px] group-hover/tag:h-[48px] group-hover/tag:opacity-100 flex items-center justify-center"><img src="assets/logo/blender_logo.svg" alt="Blender" class="w-full h-full object-contain"></div>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Blender</span>
+                  <div
+                    class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0 h-0 opacity-0 transition-all duration-300 group-hover/tag:w-[48px] group-hover/tag:h-[48px] group-hover/tag:opacity-100 flex items-center justify-center">
+                    <img src="assets/logo/blender_logo.svg" alt="Blender" class="w-full h-full object-contain">
+                  </div>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Web</span>
-                  <i class="fa-brands fa-html5 col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-[#f97316] text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Web</span>
+                  <i
+                    class="fa-brands fa-html5 col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-[#f97316] text-[16px]"></i>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">AI</span>
-                  <i class="fa-solid fa-brain col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">AI</span>
+                  <i
+                    class="fa-solid fa-brain col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
               </div>
               <div class="flex gap-2 group/social">
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
+                  <i
+                    class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
                 </a>
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
+                  <i
+                    class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
                 </a>
               </div>
             </div>
@@ -549,27 +590,38 @@
           <div class="card-overlay">
             <div class="bio">
               <div class="flex flex-nowrap gap-1 mb-4 group/skills justify-center">
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Unity</span>
-                  <i class="fa-brands fa-unity col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Unity</span>
+                  <i
+                    class="fa-brands fa-unity col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Web</span>
-                  <i class="fa-brands fa-html5 col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-[#f97316] text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Web</span>
+                  <i
+                    class="fa-brands fa-html5 col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-[#f97316] text-[16px]"></i>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">AI</span>
-                  <i class="fa-solid fa-brain col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">AI</span>
+                  <i
+                    class="fa-solid fa-brain col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
               </div>
               <div class="flex gap-2 group/social">
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
+                  <i
+                    class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
                 </a>
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
+                  <i
+                    class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
                 </a>
               </div>
             </div>
@@ -591,27 +643,40 @@
           <div class="card-overlay">
             <div class="bio">
               <div class="flex flex-nowrap gap-1 mb-4 group/skills justify-center">
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Blender</span>
-                  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0 h-0 opacity-0 transition-all duration-300 group-hover/tag:w-[48px] group-hover/tag:h-[48px] group-hover/tag:opacity-100 flex items-center justify-center"><img src="assets/logo/blender_logo.svg" alt="Blender" class="w-full h-full object-contain"></div>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Blender</span>
+                  <div
+                    class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0 h-0 opacity-0 transition-all duration-300 group-hover/tag:w-[48px] group-hover/tag:h-[48px] group-hover/tag:opacity-100 flex items-center justify-center">
+                    <img src="assets/logo/blender_logo.svg" alt="Blender" class="w-full h-full object-contain">
+                  </div>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Research</span>
-                  <i class="fa-solid fa-microscope col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Research</span>
+                  <i
+                    class="fa-solid fa-microscope col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Paperworks</span>
-                  <i class="fa-solid fa-file-signature col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Paperworks</span>
+                  <i
+                    class="fa-solid fa-file-signature col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
               </div>
               <div class="flex gap-2 group/social">
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
+                  <i
+                    class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
                 </a>
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
+                  <i
+                    class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
                 </a>
               </div>
             </div>
@@ -633,27 +698,40 @@
           <div class="card-overlay">
             <div class="bio">
               <div class="flex flex-nowrap gap-1 mb-4 group/skills justify-center">
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Blender</span>
-                  <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0 h-0 opacity-0 transition-all duration-300 group-hover/tag:w-[48px] group-hover/tag:h-[48px] group-hover/tag:opacity-100 flex items-center justify-center"><img src="assets/logo/blender_logo.svg" alt="Blender" class="w-full h-full object-contain"></div>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Blender</span>
+                  <div
+                    class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-0 h-0 opacity-0 transition-all duration-300 group-hover/tag:w-[48px] group-hover/tag:h-[48px] group-hover/tag:opacity-100 flex items-center justify-center">
+                    <img src="assets/logo/blender_logo.svg" alt="Blender" class="w-full h-full object-contain">
+                  </div>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Research</span>
-                  <i class="fa-solid fa-microscope col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Research</span>
+                  <i
+                    class="fa-solid fa-microscope col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
-                <div class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
-                  <span class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Paperworks</span>
-                  <i class="fa-solid fa-file-signature col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
+                <div
+                  class="group/tag relative w-[64px] h-[22px] bg-black/60 backdrop-blur-md border border-white/10 rounded text-[8.5px] text-white font-bold shadow-lg uppercase tracking-wider font-doto transition-all duration-300 grid place-items-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none cursor-none group-hover/skills:blur-[1px] hover:!blur-none z-10 hover:z-20">
+                  <span
+                    class="col-start-1 row-start-1 transition-all duration-300 group-hover/tag:opacity-0 group-hover/tag:scale-50">Paperworks</span>
+                  <i
+                    class="fa-solid fa-file-signature col-start-1 row-start-1 opacity-0 transition-all duration-300 group-hover/tag:opacity-100 group-hover/tag:scale-[2.5] text-white text-[16px]"></i>
                 </div>
               </div>
               <div class="flex gap-2 group/social">
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
+                  <i
+                    class="fa-brands fa-linkedin-in text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-[#0a66c2]"></i>
                 </a>
                 <a href="#"
                   class="group/icon w-8 h-8 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center hover:bg-transparent hover:border-transparent hover:backdrop-blur-none transition-all duration-300 text-white cursor-none z-10 hover:z-20">
-                  <i class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
+                  <i
+                    class="fa-brands fa-github text-[11px] transition-all duration-300 group-hover/icon:scale-[1.8] group-hover/icon:text-white"></i>
                 </a>
               </div>
             </div>
@@ -668,13 +746,8 @@
       </div>
     </div>
   </section>
-
-
-  </br>
-  </br>
-  </br>
-  </br>
-
+  <br />
+  <br />
 
   <script>
     gsap.registerPlugin(ScrollTrigger);
@@ -692,11 +765,9 @@
     const vrCursor = document.getElementById('vr-cursor');
     let cx = 0, cy = 0;
     addEventListener('mousemove', e => {
-      cx = e.clientX; cy = e.clientY;
+      cx = e.clientX; cy = e.clientY; vrCursor.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
     });
-    gsap.ticker.add(() => {
-      gsap.set(vrCursor, { x: cx, y: cy });
-    });
+
 
     // Provide a global hover binder function for the navbar
     window.bindHoverEvents = function (rootNode = document) {
@@ -731,7 +802,7 @@
 
     // 4. Advanced Card Reveal & 3D Tilt
     const cards = document.querySelectorAll('.team-card');
-    
+
     // Set initial states
     gsap.set(cards, { clipPath: 'polygon(0 100%, 100% 100%, 100% 100%, 0% 100%)', y: 60 });
     gsap.set('.card-img-wrap img, .placeholder-avatar', { scale: 1.2 });
@@ -803,12 +874,6 @@
       }
     });
 
-    // 6. Footer Parallax Reveal
-    gsap.from('#footer > div', {
-      y: -50, opacity: 0, scale: 0.9, duration: 1, ease: 'power3.out',
-      scrollTrigger: { trigger: '#footer', start: 'top 95%' }
-    });
-
     // 7. Ensure cached images are marked as loaded
     document.addEventListener("DOMContentLoaded", () => {
       document.querySelectorAll('.card-img-wrap img').forEach(img => {
@@ -823,25 +888,33 @@
     import * as THREE from 'three';
     // Kept the same grid shader logic, just highly optimized and clean
     const gridVS = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position,1.0);}`;
-    const gridFS = `uniform float uTime;uniform vec2 uMouse,uResolution;varying vec2 vUv;
-void main(){float a=uResolution.x/uResolution.y,gs=40.0;vec2 uv=vec2(vUv.x*a,vUv.y)*gs;vec2 mg=vec2((uMouse.x*.5+.5)*a,uMouse.y*.5+.5)*gs;vec2 cid=floor(uv),cc=cid+.5;float dm=distance(cc,mg);float wave=sin(dm*1.5-uTime*4.)*.05*smoothstep(15.,0.,dm);float push=smoothstep(10.,0.,dm);vec2 pd=normalize(cc-mg+.001);vec2 cl=fract(uv)-pd*push*.2-pd*wave;float hs=(.88-push*.25)*.5,bw=.02;vec2 fc=abs(cl-.5);float o=step(fc.x,hs)*step(fc.y,hs)-step(fc.x,hs-bw)*step(fc.y,hs-bw);vec3 bg=vec3(1.);vec3 ln=mix(vec3(0.85),vec3(0.4),push);float la=0.4+push*.6;gl_FragColor=vec4(mix(bg,ln,o*la),1.);}`;
+    const gridFS = `uniform float uTime;uniform vec2 uMouse,uResolution;uniform float uIsLQ;varying vec2 vUv;
+void main(){float a=uResolution.x/uResolution.y,gs=40.0;vec2 uv=vec2(vUv.x*a,vUv.y)*gs;vec2 mg=vec2((uMouse.x*.5+.5)*a,uMouse.y*.5+.5)*gs;vec2 cid=floor(uv),cc=cid+.5;float dm=distance(cc,mg);float wave=sin(dm*1.5-uTime*4.)*.05*smoothstep(15.,0.,dm);float push=smoothstep(10.,0.,dm);vec2 pd=normalize(cc-mg+.001);vec2 cl=fract(uv)-pd*push*.2-pd*wave;float hs=(.88-push*.25)*.5,bw=.02;vec2 fc=abs(cl-.5);float o=step(fc.x,hs)*step(fc.y,hs)-step(fc.x,hs-bw)*step(fc.y,hs-bw);vec3 bg=vec3(1.);vec3 ln=mix(vec3(0.85),vec3(0.4),push);float la=0.4+push*.6;float alpha = 1.0;
+  if (uIsLQ > 0.5) {
+     alpha = 0.15 + smoothstep(12.0, 0.0, dm) * 0.4;
+  }
+  gl_FragColor=vec4(mix(bg,ln,o*la), alpha);}`;
     const canvas = document.getElementById('grid-canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
+    renderer.setClearColor(0x000000, 0);
     renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
     let mouse = new THREE.Vector2();
     let targetMouse = new THREE.Vector2();
-    const mat = new THREE.ShaderMaterial({ vertexShader: gridVS, fragmentShader: gridFS, uniforms: { uTime: { value: 0 }, uMouse: { value: new THREE.Vector2() }, uResolution: { value: new THREE.Vector2(innerWidth, innerHeight) } }, depthWrite: false });
+    const mat = new THREE.ShaderMaterial({ vertexShader: gridVS, fragmentShader: gridFS, uniforms: { uTime: { value: 0 }, uMouse: { value: new THREE.Vector2() }, uResolution: { value: new THREE.Vector2(innerWidth, innerHeight) }, uIsLQ: { value: document.documentElement.classList.contains('lq-mode') ? 1.0 : 0.0 } }, depthWrite: false, transparent: true });
     scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat));
 
     // Smooth mouse interpolation for the canvas grid
-    addEventListener('mousemove', e => { targetMouse.x = (e.clientX / innerWidth) * 2 - 1; targetMouse.y = -(e.clientY / innerHeight) * 2 + 1; });
+    addEventListener('mousemove', e => { targetMouse.x = (e.clientX / innerWidth) * 2 - 1; targetMouse.y = -(e.clientY / innerHeight) * 2 + 1; mouse.copy(targetMouse); if (typeof mat !== 'undefined' && mat.uniforms && mat.uniforms.uMouse) mat.uniforms.uMouse.value.copy(mouse); });
     addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); mat.uniforms.uResolution.value.set(innerWidth, innerHeight); });
 
     const clock = new THREE.Clock();
+    window.addEventListener('performanceModeChanged', (e) => {
+      mat.uniforms.uIsLQ.value = e.detail.isHQ ? 0.0 : 1.0;
+    });
     (function animate() {
       requestAnimationFrame(animate);
-      mouse.lerp(targetMouse, 0.05); // Smooth grid distortion
+      mouse.copy(targetMouse); // Smooth grid distortion
       mat.uniforms.uTime.value = clock.getElapsedTime();
       mat.uniforms.uMouse.value.copy(mouse);
       renderer.render(scene, camera);

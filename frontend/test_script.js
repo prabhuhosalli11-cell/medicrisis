@@ -171,7 +171,7 @@ void main(){
       mouse.x = (e.clientX / innerWidth) * 2 - 1;
       mouse.y = -(e.clientY / innerHeight) * 2 + 1;
       mouseSpeed = Math.min(Math.abs(e.movementX) + Math.abs(e.movementY), 50);
-      cx = e.clientX; cy = e.clientY;
+      cx = e.clientX; cy = e.clientY; vrCursor.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
     });
 
     /* ═══════════════════════════════════════════
@@ -186,9 +186,7 @@ void main(){
       effects: true
     });
 
-    gsap.ticker.add(() => {
-      gsap.set(vrCursor, { x: cx, y: cy });
-    });
+    
 
     /* ─── Cursor hover states ─── */
     function bindCursorHovers(root) {

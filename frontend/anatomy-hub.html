@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>mediCrisis — Anatomy Hub</title>
+  <meta name="description" content="Select a module and launch the immersive 3D medical simulator.">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Doto:wght@100..900&family=Inter:wght@300;400;500;600;700;800;900&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- GSAP & Plugins -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+  <!-- Lenis for smooth scrolling -->
+  <script src="https://unpkg.com/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+  <!-- SplitType for typography animations -->
+  <script src="https://unpkg.com/split-type"></script>
+
+  <script
+    type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170/build/three.module.js"}}</script>
+  <script>tailwind.config = { theme: { extend: { fontFamily: { doto: ['Doto'], inter: ['Inter'] } } } }</script>
+
+  <style>
+    :root {
+      --bg: #ffffff;
+      --text: #050505;
+      --border: rgba(0, 0, 0, 0.04);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      /* custom cursor below */
+      cursor: none;
+    }
+
+    html.lenis,
+    html.lenis body {
+      height: auto;
+    }
+
+    .lenis.lenis-smooth {
+      scroll-behavior: auto !important;
+    }
+
+    .lenis.lenis-smooth [data-lenis-prevent] {
+      overscroll-behavior: contain;
+    }
+
+    .lenis.lenis-stopped {
+      overflow: hidden;
+    }
+
+    .lenis.lenis-scrolling iframe {
+      pointer-events: none;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    ::selection {
+      background: #000;
+      color: #fff;
+    }
+
+    .text-white::selection,
+    .text-white *::selection,
+    .bg-black *::selection {
+      background: #fff;
+      color: #000;
+    }
+
+    /* Cinematic Noise Overlay */
+    .noise {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9998;
+      opacity: 0.035;
+      background: url('data:image/svg+xml;utf8,%3Csvg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"%3E%3Cfilter id="noiseFilter"%3E%3CfeTurbulence type="fractalNoise" baseFrequency="0.65" numOctaves="3" stitchTiles="stitch"/%3E%3C/filter%3E%3Crect width="100%25" height="100%25" filter="url(%23noiseFilter)"/%3E%3C/svg%3E');
+    }
+
+    /* Unique VR Surgical Reticle Cursor */
+    #vr-cursor {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 32px;
+      height: 32px;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      mix-blend-mode: difference;
+      transition: none;
+    }
+
+    #vr-cursor .crosshair-x {
+      position: absolute;
+      top: 50%;
+      left: -10px;
+      right: -10px;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.8);
+      transform: translateY(-50%);
+      transition: none;
+    }
+
+    #vr-cursor .crosshair-y {
+      position: absolute;
+      left: 50%;
+      top: -10px;
+      bottom: -10px;
+      width: 1px;
+      background: rgba(255, 255, 255, 0.8);
+      transform: translateX(-50%);
+      transition: none;
+    }
+
+    #vr-cursor .brackets {
+      position: absolute;
+      inset: 0;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+      border-radius: 4px;
+      clip-path: polygon(0 0, 20% 0, 20% 100%, 0 100%, 0 0, 100% 0, 100% 100%, 80% 100%, 80% 0, 100% 0);
+      transition: none;
+    }
+
+    #vr-cursor.hover {
+      width: 48px;
+      height: 48px;
+    }
+
+    #vr-cursor.hover .crosshair-x {
+      left: 10px;
+      right: 10px;
+      background: rgba(255, 255, 255, 1);
+    }
+
+    #vr-cursor.hover .crosshair-y {
+      top: 10px;
+      bottom: 10px;
+      background: rgba(255, 255, 255, 1);
+    }
+
+    #vr-cursor.hover .brackets {
+      border-color: rgba(255, 255, 255, 1);
+      animation: spin 4s linear infinite;
+    }
+
+    @keyframes spin {
+      100% {
+        transform: rotate(360deg);
+      }
+    }
+
+    #three-canvas {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Floating Glassmorphism Navbar */
+    .navbar {
+      position: fixed;
+      top: 1.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      width: 95%;
+      max-width: 1400px;
+      padding: 1rem 2.5rem;
+      border-radius: 100px;
+      background: rgba(255, 255, 255, 0.001);
+      backdrop-filter: blur(32px);
+      -webkit-backdrop-filter: blur(32px);
+      border: 1px solid rgba(255, 255, 255, 0.6);
+      box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.05), inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .nav-link.active span.relative {
+      color: #000 !important;
+      font-weight: 900;
+    }
+
+    .nav-link.active div.absolute {
+      transform: translateY(0) !important;
+      background-color: #fff !important;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+    }
+
+    .navbar.scrolled {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+      padding: 0.75rem 2rem;
+    }
+
+    /* Splitting text */
+    .char {
+      transform: translateY(115%);
+      transition: transform .5s;
+      display: inline-block;
+    }
+
+    /* Hero Section */
+    .hub-hero {
+      position: relative;
+      z-index: 10;
+      min-height: 50vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 10rem 2rem 4rem;
+    }
+
+    .hero-title-wrap {
+      font-size: clamp(3.5rem, 12vw, 9rem);
+      font-weight: 900;
+      line-height: 0.85;
+      letter-spacing: -0.05em;
+      text-transform: uppercase;
+      overflow: hidden;
+    }
+
+    /* Awwwards specific: Focus states on grid */
+    .hub-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 2rem;
+      position: relative;
+      z-index: 10;
+    }
+
+    @media(max-width:1100px) {
+      .hub-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media(max-width:640px) {
+      .hub-grid {
+        grid-template-columns: 1fr;
+        gap: 2rem;
+      }
+    }
+
+    .hub-grid:hover .hub-card:not(:hover) {
+      filter: grayscale(1) opacity(0.5);
+      scale: 0.96;
+    }
+
+    /* Premium Card */
+    .hub-card {
+      position: relative;
+      border-radius: 1.5rem;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.2);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      transition: scale 0.6s cubic-bezier(0.16, 1, 0.3, 1), background 0.6s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+      /* for reveal */
+      transform-style: preserve-3d;
+      will-change: transform;
+    }
+
+    .hub-card:hover {
+      border-color: rgba(255, 255, 255, 0.8);
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.4);
+      background: rgba(255, 255, 255, 0.6);
+      box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+      z-index: 2;
+    }
+
+    .card-img-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4/5;
+      overflow: hidden;
+      background: #f0f0f0;
+      border-radius: 1rem 1rem 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .placeholder-svg {
+      width: 48px;
+      height: 48px;
+      color: rgba(0, 0, 0, 0.2);
+      transition: color 0.4s ease, transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .hub-card:hover .placeholder-svg {
+      transform: scale(1.5);
+      color: #000;
+    }
+
+    .card-info {
+      padding: 1.25rem 1.5rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      border-top: 1px solid rgba(255, 255, 255, 0.4);
+    }
+
+    .card-info .name {
+      font-size: 1.15rem;
+      font-family: 'Inter', sans-serif;
+      text-transform: uppercase;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.2;
+    }
+
+    .card-info .role {
+      font-family: 'Doto', monospace;
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: rgba(0, 0, 0, 0.4);
+      margin-top: 4px;
+    }
+
+    .card-info .num {
+      font-family: 'Doto', monospace;
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: rgba(0, 0, 0, 0.5);
+      line-height: 1;
+    }
+  </style>
+
+  <script src="navbar.js"></script>
+
+  <!-- Perf Mode Styles -->
+  <link rel="stylesheet" href="hq-mode.css">
+  <link rel="stylesheet" href="lq-mode.css">
+  <!-- Perf Initialization -->
+  <script type="module">
+    import { getPerfMode, applyPerfMode } from './perf.js';
+
+    try {
+      const stored = localStorage.getItem('medicrisis_perf_mode');
+      if (stored === 'HQ') document.documentElement.classList.add('hq-mode');
+      else if (stored === 'LQ') document.documentElement.classList.add('lq-mode');
+    } catch (e) { }
+
+    getPerfMode().then(isHQ => {
+      applyPerfMode(isHQ);
+    });
+  </script>
+</head>
+
+<body>
+  <div class="noise"></div>
+  <canvas id="three-canvas"></canvas>
+
+  <!-- Custom VR Cursor -->
+  <div id="vr-cursor">
+    <div class="crosshair-x"></div>
+    <div class="crosshair-y"></div>
+    <div class="brackets"></div>
+  </div>
+
+  <!-- ═══ NAVBAR ═══ -->
+  <medicrisis-navbar></medicrisis-navbar>
+
+  <!-- HERO -->
+  <section class="hub-hero">
+    <div class="max-w-7xl mx-auto w-full flex flex-col items-center text-center relative z-10 pointer-events-none">
+      <div class="flex items-center justify-center gap-3 mb-6" id="hero-tag">
+        <div class="w-2 h-2 bg-black rounded-full pulse-dot"></div>
+        <span class="text-sm text-black/80 tracking-[0.2em] uppercase font-bold font-doto">Simulation Modules</span>
+      </div>
+      <h1 class="font-inter hero-title-wrap" id="hero-title">
+        <span class="line"><span class="line-inner">ANATOMY</span></span>
+        <span class="line"><span class="line-inner"><span class="text-black">HUB.</span></span></span>
+      </h1>
+      <div id="hero-desc" class="mt-4 max-w-md" style="opacity:0;transform:translateY(30px)">
+        <p class="text-sm text-black/40 leading-relaxed">Launch a high-fidelity 3D medical simulator. Select a system below to begin your training session.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HUB GRID -->
+  <section class="hub-section">
+    <div class="hub-grid" id="grid-container">
+      <!-- Cards injected via JS -->
+    </div>
+  </section>
+  <br />
+  <br />
+
+  <script>
+    const anatomyModels = [
+        { file: "overview-skeleton.glb", title: "Full Skeletal System" },
+        { file: "vertebrae.glb", title: "Lumbar Vertebrae" },
+        { file: "exploded-skull.glb", title: "Exploded Cranium" },
+        { file: "colored-skull-base.glb", title: "Cranial Base" },
+        { file: "overview-colored-skull.glb", title: "Overview Skull" },
+        { file: "upper-limb.glb", title: "Upper Limb & Joints" },
+        { file: "hand.glb", title: "Carpals & Metacarpals" },
+        { file: "lower-limb.glb", title: "Lower Limb Network" },
+        { file: "larynx.glb", title: "Larynx Architecture" },
+        { file: "sagittal_cranium_and_mandible.glb", title: "Sagittal Cranium" }
+    ];
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const gridContainer = document.getElementById('grid-container');
+
+        anatomyModels.forEach((model, index) => {
+            const num = (index + 1).toString().padStart(2, '0');
+            const card = document.createElement('div');
+            card.className = 'hub-card hover-trigger group cursor-default';
+            
+            card.innerHTML = `
+                <div class="absolute inset-0 bg-black/40 backdrop-blur-sm flex flex-col items-center justify-center gap-3 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20">
+                    <button class="view-btn bg-white text-black px-6 py-2.5 rounded-full font-bold text-xs uppercase tracking-widest hover:scale-105 transition-transform shadow-lg font-doto">
+                        <i class="fa-solid fa-eye mr-1"></i> Explore
+                    </button>
+                    <button class="test-btn bg-sky-500 text-white px-6 py-2.5 rounded-full font-bold text-xs uppercase tracking-widest hover:scale-105 transition-transform shadow-lg font-doto">
+                        <i class="fa-solid fa-stopwatch mr-1"></i> Test Mode
+                    </button>
+                </div>
+                <div class="card-img-wrap z-10">
+                    <svg class="placeholder-svg" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                </div>
+                <div class="card-info z-10 relative">
+                    <div>
+                        <p class="name">${model.title}</p>
+                        <p class="role">3D Model Asset</p>
+                    </div>
+                    <span class="num">${num}</span>
+                </div>
+            `;
+
+            card.querySelector('.view-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                const params = new URLSearchParams({ model: model.file, title: model.title });
+                window.location.href = `anatomy-viewer.html?${params.toString()}`;
+            });
+
+            card.querySelector('.test-btn').addEventListener('click', (e) => {
+                e.stopPropagation();
+                const params = new URLSearchParams({ model: model.file, title: model.title });
+                window.location.href = `anatomy-test.html?${params.toString()}`;
+            });
+
+            gridContainer.appendChild(card);
+        });
+
+        // Initialize GSAP & Lenis
+        gsap.registerPlugin(ScrollTrigger);
+
+        const lenis = new Lenis({ duration: 1.2, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), direction: 'vertical', gestureDirection: 'vertical', smooth: true, mouseMultiplier: 1, smoothTouch: false, touchMultiplier: 2, infinite: false });
+        function raf(time) { lenis.raf(time); requestAnimationFrame(raf); }
+        requestAnimationFrame(raf);
+        lenis.on('scroll', ScrollTrigger.update);
+        gsap.ticker.add((time) => { lenis.raf(time * 1000) });
+        gsap.ticker.lagSmoothing(0);
+
+        // Custom Cursor Physics
+        const vrCursor = document.getElementById('vr-cursor');
+        let cx = 0, cy = 0;
+        addEventListener('mousemove', e => {
+            cx = e.clientX; cy = e.clientY; vrCursor.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
+        });
+
+        window.bindHoverEvents = function (rootNode = document) {
+            rootNode.querySelectorAll('.hover-trigger, a, button, .hub-card').forEach(el => {
+                el.addEventListener('mouseenter', () => vrCursor.classList.add('hover'));
+                el.addEventListener('mouseleave', () => vrCursor.classList.remove('hover'));
+            });
+        };
+        window.bindHoverEvents();
+
+        // Awwwards Hero Reveal with SplitType
+        const heroTitle = new SplitType('#hero-title', { types: 'chars, words' });
+        gsap.set(heroTitle.chars, { y: '100%', opacity: 0 });
+        gsap.set('#hero-tag', { opacity: 0, y: 20 });
+        gsap.set('#hero-desc', { opacity: 0, y: 20 });
+        gsap.set('.navbar', { y: -100, opacity: 0 });
+
+        gsap.to('.navbar', { y: 0, opacity: 1, duration: 0.4, ease: 'power3.out' });
+
+        const tl = gsap.timeline({ delay: 0.2 });
+        tl.to('#hero-tag', { opacity: 1, y: 0, duration: 1, ease: 'power3.out' })
+          .to(heroTitle.chars, { y: '0%', opacity: 1, duration: 1, stagger: 0.04, ease: 'back.out(1.2)' }, '-=0.6')
+          .to('#hero-desc', { opacity: 1, y: 0, duration: 1, ease: 'power3.out' }, '-=0.6');
+
+        // Hero Scroll Parallax
+        gsap.to('#hero-title', {
+            y: -120, scale: 0.9, filter: 'blur(4px)', opacity: 0, ease: 'none',
+            scrollTrigger: { trigger: '.hub-hero', start: 'top top', end: 'bottom top', scrub: 1 }
+        });
+    });
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+
+    const canvas = document.getElementById('three-canvas');
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+    const gridVS = `varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position,1.0);}`;
+    const gridFS = `
+    uniform float uTime; uniform vec2 uMouse,uResolution; uniform float uIsLQ; varying vec2 vUv;
+    void main(){
+      float a=uResolution.x/uResolution.y, gs=35.0;
+      vec2 uv=vec2(vUv.x*a,vUv.y)*gs;
+      vec2 mg=vec2((uMouse.x*.5+.5)*a,uMouse.y*.5+.5)*gs;
+      vec2 cid=floor(uv), cc=cid+.5;
+      float dm=distance(cc,mg);
+      float wave=sin(dm*1.2-uTime*3.)*.06*smoothstep(12.,0.,dm);
+      float push=smoothstep(8.,0.,dm);
+      vec2 pd=normalize(cc-mg+.001);
+      vec2 cl=fract(uv)-pd*push*.18-pd*wave;
+      float hs=(.85-push*.2)*.5, bw=.025;
+      vec2 fc=abs(cl-.5);
+      float o=step(fc.x,hs)*step(fc.y,hs)-step(fc.x,hs-bw)*step(fc.y,hs-bw);
+      vec3 bg=vec3(1.);
+      vec3 ln=vec3(0.);
+      float la=0.5+push*.5;
+      
+      float alpha = 1.0;
+      if (uIsLQ > 0.5) {
+         alpha = 0.15 + smoothstep(12.0, 0.0, dm) * 0.4;
+      }
+      gl_FragColor=vec4(mix(bg,ln,o*la), alpha);
+    }`;
+
+    const material = new THREE.ShaderMaterial({
+      vertexShader: gridVS,
+      fragmentShader: gridFS,
+      uniforms: {
+        uTime: { value: 0 },
+        uMouse: { value: new THREE.Vector2(0, 0) },
+        uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+        uIsLQ: { value: document.documentElement.classList.contains('lq-mode') ? 1.0 : 0.0 }
+      },
+      depthWrite: false,
+      depthTest: false,
+      transparent: true
+    });
+
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), material);
+    scene.add(mesh);
+
+    const clock = new THREE.Clock();
+    let mouseX = 0, mouseY = 0;
+
+    window.addEventListener('mousemove', (e) => {
+      mouseX = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseY = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    window.addEventListener('resize', () => {
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      material.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
+    });
+
+    window.addEventListener('performanceModeChanged', (e) => {
+      material.uniforms.uIsLQ.value = e.detail.isHQ ? 0.0 : 1.0;
+    });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      material.uniforms.uTime.value = clock.getElapsedTime();
+      
+      // Smooth mouse interpolation for the grid
+      material.uniforms.uMouse.value.x += (mouseX - material.uniforms.uMouse.value.x) * 0.1;
+      material.uniforms.uMouse.value.y += (mouseY - material.uniforms.uMouse.value.y) * 0.1;
+      
+      renderer.render(scene, camera);
+    }
+    
+    animate();
+  </script>
+</body>
+
+</html>

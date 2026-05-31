@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Study Viewer | Premium Experience</title>
+    
+    <!-- CDNs: Tailwind CSS & GSAP -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+    
+    <!-- Import Map for Three.js (ES6 Modules) -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        }
+    }
+    </script>
+    
+    <style>
+        /* 
+         * Global Reset & Styling
+         * Ensures a premium, seamless background that integrates with Tailwind.
+         */
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow-x: hidden;
+            background-color: #0f172a; /* Tailwind slate-900 */
+            color: #f8fafc;
+            font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        /* 
+         * Dummy Section
+         * Simulates a scrolling website to demonstrate the IntersectionObserver 
+         * performance engine in action.
+         */
+        .dummy-section {
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            text-align: center;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+        }
+
+        /* 
+         * 3D Viewer Container
+         * Holds the WebGL canvas and all UI overlays.
+         */
+        #viewer-container {
+            position: relative;
+            width: 100%;
+            height: 100vh;
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            overflow: hidden;
+        }
+
+        #webgl-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            outline: none;
+            z-index: 10;
+        }
+
+        /* 
+         * Annotation Hotspots
+         * HTML elements that track 3D space. Designed with a premium "pulse" effect.
+         */
+        .annotation-point {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            background-color: rgba(56, 189, 248, 0.85); /* Tailwind sky-400 */
+            border: 2px solid #fff;
+            border-radius: 50%;
+            cursor: pointer;
+            /* Center the point exactly on the coordinate */
+            transform-origin: center;
+            z-index: 20;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.8);
+            transition: background-color 0.2s ease;
+            pointer-events: auto;
+            opacity: 0; /* Hidden initially, shown via GSAP */
+        }
+
+        .annotation-point:hover {
+            background-color: rgba(14, 165, 233, 1);
+            z-index: 21; /* Bring to front on hover */
+        }
+
+        /* Pulse animation for hotspots to draw user attention */
+        .annotation-point .pulse {
+            position: absolute;
+            top: -2px; left: -2px; right: -2px; bottom: -2px;
+            border-radius: 50%;
+            border: 2px solid rgba(56, 189, 248, 0.8);
+            animation: pulse-anim 2s infinite cubic-bezier(0.215, 0.61, 0.355, 1);
+        }
+
+        .annotation-point:hover .pulse {
+            animation: none;
+            display: none;
+        }
+
+        @keyframes pulse-anim {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(2); opacity: 0; }
+        }
+
+        /* 
+         * Loading Overlay
+         * Masks the canvas while assets load to ensure a polished reveal.
+         */
+        #loading-overlay {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: #020617;
+            z-index: 50;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            transition: opacity 0.8s ease;
+        }
+
+        .spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid rgba(255,255,255,0.05);
+            border-radius: 50%;
+            border-top-color: #38bdf8;
+            animation: spin 1s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Dummy Scroll Section to demonstrate IntersectionObserver logic -->
+    <div class="dummy-section px-6">
+        <div class="inline-block px-4 py-1 mb-6 rounded-full bg-slate-800 border border-slate-700 text-sky-400 text-sm font-semibold tracking-wide uppercase shadow-lg">
+            Final Year Engineering Exhibition
+        </div>
+        <h1 class="text-5xl md:text-7xl font-extrabold mb-6 bg-clip-text text-transparent bg-gradient-to-br from-white via-sky-200 to-sky-600 drop-shadow-sm">
+            High-Fidelity 3D Architecture
+        </h1>
+        <p class="text-slate-400 text-lg md:text-xl max-w-2xl font-light">
+            Scroll down to initialize the smart 3D study viewer. Designed for zero-latency performance using localized assets, Draco compression, and an intelligent IntersectionObserver render loop.
+        </p>
+        <svg class="w-8 h-8 mt-12 animate-bounce text-sky-400 opacity-70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+    </div>
+
+    <!-- Main 3D Viewer Section -->
+    <div id="viewer-container">
+        
+        <!-- Loading UI -->
+        <div id="loading-overlay">
+            <div class="spinner mb-6 shadow-[0_0_30px_rgba(56,189,248,0.3)] rounded-full"></div>
+            <p class="text-sky-400 font-bold tracking-[0.2em] text-sm uppercase">Initializing Engine</p>
+            <p class="text-slate-500 text-xs mt-2 tracking-wide">Loading Local Assets & Textures</p>
+        </div>
+
+        <!-- WebGL Canvas -->
+        <canvas id="webgl-canvas"></canvas>
+
+        <!-- Hotspots Container (Managed by JS) -->
+        <div id="hotspots-container" class="absolute inset-0 pointer-events-none z-20">
+            <!-- Nodes are dynamically injected here -->
+        </div>
+
+        <!-- UI Overlay Layer -->
+        <div class="absolute inset-0 pointer-events-none z-30 flex flex-col md:flex-row justify-between p-6 md:p-8">
+            
+            <!-- Left Controls: Gamification & Camera Tools -->
+            <div class="flex flex-col gap-4 pointer-events-auto items-start">
+                <button id="xray-btn" class="group relative px-6 py-3 font-bold text-white rounded-xl bg-slate-800/80 backdrop-blur-md border border-slate-700 hover:border-sky-400 transition-all duration-300 overflow-hidden shadow-2xl shadow-black/50">
+                    <div class="absolute inset-0 w-0 bg-sky-500 transition-all duration-[400ms] ease-out group-hover:w-full opacity-20"></div>
+                    <span class="relative flex items-center gap-3">
+                        <svg class="w-5 h-5 text-sky-400 group-hover:text-white transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                        Enable X-Ray Mode
+                    </span>
+                </button>
+                <button id="reset-cam-btn" class="px-6 py-3 text-sm font-semibold tracking-wide text-slate-300 rounded-xl bg-slate-800/50 backdrop-blur-md border border-slate-700 hover:text-white hover:bg-slate-700/80 transition-all duration-300 shadow-xl shadow-black/50">
+                    Reset Camera
+                </button>
+            </div>
+
+            <!-- Sidebar Info Panel (Dynamic Data Target) -->
+            <div id="info-sidebar" class="w-full md:w-96 mt-6 md:mt-0 bg-slate-900/90 backdrop-blur-2xl border border-slate-700 rounded-2xl p-6 md:p-8 shadow-2xl shadow-black/80 transform translate-x-full md:translate-x-[120%] opacity-0 transition-all duration-500 ease-out pointer-events-auto self-start md:self-stretch">
+                <div class="flex justify-between items-start mb-6">
+                    <div class="bg-sky-500/10 text-sky-400 px-3 py-1 rounded-md text-xs font-bold tracking-[0.1em] uppercase border border-sky-500/20">
+                        Target Acquired
+                    </div>
+                    <button id="close-sidebar" class="text-slate-500 hover:text-white transition-colors bg-slate-800/50 hover:bg-slate-700 p-2 rounded-full">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                <h2 id="info-title" class="text-2xl md:text-3xl font-extrabold text-white mb-3 leading-tight tracking-tight">Structure Name</h2>
+                <p id="info-desc" class="text-slate-300 text-sm md:text-base leading-relaxed mb-8 font-light">Detailed description goes here. Providing rich context similar to enterprise medical viewers.</p>
+                <div class="h-px w-full bg-gradient-to-r from-sky-500/50 via-slate-700 to-transparent mb-6"></div>
+                <div class="flex items-center gap-3 text-xs font-semibold text-slate-400 tracking-wide uppercase">
+                    <span class="w-2 h-2 rounded-full bg-sky-500 animate-pulse"></span>
+                    Live Telemetry Sync
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Dummy Footer Section -->
+    <div class="dummy-section">
+        <h2 class="text-3xl font-bold text-slate-300">Out of Viewport</h2>
+        <p class="text-slate-500 mt-4 max-w-md">
+            The Three.js render loop is now safely paused via IntersectionObserver, freeing up GPU memory. Scroll back up to instantly resume.
+        </p>
+    </div>
+
+    <!-- 
+      =======================================================================
+      3D ENGINE ARCHITECTURE (ES6 MODULE)
+      =======================================================================
+    -->
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+        import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+        import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+        /**
+         * @class Viewer3D
+         * @description Manages the Three.js scene, performance optimizations, and HTML overlays.
+         */
+        class Viewer3D {
+            constructor() {
+                // DOM References
+                this.container = document.getElementById('viewer-container');
+                this.canvas = document.getElementById('webgl-canvas');
+                this.overlay = document.getElementById('loading-overlay');
+                this.hotspotsContainer = document.getElementById('hotspots-container');
+                
+                // UI References
+                this.sidebar = document.getElementById('info-sidebar');
+                this.sidebarTitle = document.getElementById('info-title');
+                this.sidebarDesc = document.getElementById('info-desc');
+                this.closeBtn = document.getElementById('close-sidebar');
+                this.xrayBtn = document.getElementById('xray-btn');
+                this.resetBtn = document.getElementById('reset-cam-btn');
+
+                // Engine State Variables
+                this.isInitialized = false;
+                this.isRendering = false;
+                this.isXray = false;
+                this.model = null;
+                this.originalMaterials = new Map(); // For restoring from X-Ray mode
+                this.hotspotElements = [];
+                this.animationFrameId = null;
+
+                // Enterprise-grade annotation definitions (Simulating metadata mapping)
+                // Coordinates map strictly to 3D space.
+                this.annotations = [
+                    { 
+                        id: 'node_alpha', 
+                        pos: new THREE.Vector3(0, 2, 1.5), 
+                        title: 'Superior Cortex', 
+                        desc: 'The outermost layer responsible for advanced cognitive processing. Simulated data shows optimal synaptic density.' 
+                    },
+                    { 
+                        id: 'node_beta', 
+                        pos: new THREE.Vector3(1.8, 0, -1), 
+                        title: 'Lateral Node System', 
+                        desc: 'Primary routing hub for auditory and visual sensory inputs. Highly interconnected with the medial temporal regions.' 
+                    },
+                    { 
+                        id: 'node_gamma', 
+                        pos: new THREE.Vector3(-1.5, -1.5, 0.5), 
+                        title: 'Basal Substructure', 
+                        desc: 'Regulates autonomous functionality. Note the complex geometrical structure indicating high stress tolerance.' 
+                    }
+                ];
+
+                // Bind methods to preserve context in event listeners
+                this.onWindowResize = this.onWindowResize.bind(this);
+                this.render = this.render.bind(this);
+
+                // 1. Initialize Smart Visibility Engine
+                this.setupIntersectionObserver();
+            }
+
+            /**
+             * Performance Engine: Uses IntersectionObserver to prevent rendering
+             * when the canvas is not in the viewport.
+             */
+            setupIntersectionObserver() {
+                const options = {
+                    root: null,
+                    rootMargin: '0px',
+                    threshold: 0.1 // Fire when at least 10% is visible
+                };
+
+                this.observer = new IntersectionObserver((entries) => {
+                    entries.forEach(entry => {
+                        if (entry.isIntersecting) {
+                            if (!this.isInitialized) {
+                                this.initEngine(); // Boot up
+                            } else {
+                                this.resumeRender(); // Wake up
+                            }
+                        } else {
+                            if (this.isInitialized) {
+                                this.pauseRender(); // Sleep
+                            }
+                        }
+                    });
+                }, options);
+
+                this.observer.observe(this.container);
+            }
+
+            /**
+             * Initializes the core Three.js scene, camera, lights, and controls.
+             */
+            initEngine() {
+                console.log("[Engine] Booting 3D environment...");
+                this.isInitialized = true;
+
+                // --- SCENE ---
+                this.scene = new THREE.Scene();
+                // Add subtle fog to blend geometry into the background seamlessly
+                this.scene.fog = new THREE.FogExp2(0x0f172a, 0.03);
+
+                // --- CAMERA ---
+                this.camera = new THREE.PerspectiveCamera(45, this.container.clientWidth / this.container.clientHeight, 0.1, 100);
+                this.defaultCameraPos = new THREE.Vector3(6, 4, 6);
+                this.camera.position.copy(this.defaultCameraPos);
+
+                // --- RENDERER ---
+                this.renderer = new THREE.WebGLRenderer({ 
+                    canvas: this.canvas, 
+                    antialias: true, 
+                    alpha: true,
+                    powerPreference: "high-performance" 
+                });
+                this.renderer.setSize(this.container.clientWidth, this.container.clientHeight);
+                // Clamp pixel ratio to 2 to prevent extreme GPU load on high-DPI displays
+                this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2)); 
+                this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                this.renderer.toneMappingExposure = 1.1;
+
+                // --- CONTROLS ---
+                this.controls = new OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.maxDistance = 15;
+                this.controls.minDistance = 2;
+                this.controls.target.set(0, 0, 0);
+
+                // --- LIGHTING ---
+                // Ambient light for base illumination
+                const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+                this.scene.add(ambientLight);
+
+                // Main directional light (Key light)
+                const dirLight = new THREE.DirectionalLight(0xffffff, 2.5);
+                dirLight.position.set(5, 10, 7);
+                this.scene.add(dirLight);
+
+                // Colored rim lighting for cinematic feel
+                const fillLight = new THREE.DirectionalLight(0x0ea5e9, 2); // Sky blue
+                fillLight.position.set(-5, -2, -5);
+                this.scene.add(fillLight);
+                
+                const warmLight = new THREE.DirectionalLight(0x818cf8, 1.5); // Indigo
+                warmLight.position.set(5, -2, -5);
+                this.scene.add(warmLight);
+
+                // --- EVENT BINDINGS ---
+                window.addEventListener('resize', this.onWindowResize);
+                this.xrayBtn.addEventListener('click', this.toggleXray.bind(this));
+                this.closeBtn.addEventListener('click', this.closeSidebar.bind(this));
+                this.resetBtn.addEventListener('click', this.resetCamera.bind(this));
+
+                // Initiate asset loading
+                this.loadModel();
+            }
+
+            /**
+             * Handles loading of Draco-compressed GLB files.
+             * Falls back to a high-fidelity procedural model if the local path isn't found.
+             */
+            loadModel() {
+                const dracoLoader = new DRACOLoader();
+                // Ensure CDN path for Draco decoders matches the Three.js version
+                dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+
+                const loader = new GLTFLoader();
+                loader.setDRACOLoader(dracoLoader);
+
+                // Target: Local assets folder per requirements
+                const modelPath = './assets/model-draco.glb';
+                
+                console.log(`[Engine] Requesting local asset: ${modelPath}`);
+
+                loader.load(
+                    modelPath,
+                    (gltf) => {
+                        console.log('[Engine] Local model loaded successfully.');
+                        this.setupModel(gltf.scene);
+                        this.onLoadComplete();
+                    },
+                    undefined, // Optional progress callback
+                    (error) => {
+                        console.warn('[Engine] Local model not found. Constructing high-fidelity procedural fallback for exhibition demonstration.');
+                        this.createFallbackModel();
+                        this.onLoadComplete();
+                    }
+                );
+            }
+
+            /**
+             * Generates a complex procedural geometry if the local file is missing.
+             * Ensures the presentation doesn't fail due to missing files.
+             */
+            createFallbackModel() {
+                this.model = new THREE.Group();
+
+                // Core Object
+                const coreGeo = new THREE.IcosahedronGeometry(1.8, 4);
+                const coreMat = new THREE.MeshPhysicalMaterial({
+                    color: 0x0f172a, // Slate 900
+                    emissive: 0x0ea5e9, // Sky 500
+                    emissiveIntensity: 0.2,
+                    metalness: 0.9,
+                    roughness: 0.1,
+                    clearcoat: 1.0,
+                    clearcoatRoughness: 0.1
+                });
+                const core = new THREE.Mesh(coreGeo, coreMat);
+                this.model.add(core);
+
+                // Outer Shell (Wireframe structure)
+                const shellGeo = new THREE.IcosahedronGeometry(2.1, 2);
+                const shellMat = new THREE.MeshStandardMaterial({ 
+                    color: 0x38bdf8, 
+                    wireframe: true,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                const shell = new THREE.Mesh(shellGeo, shellMat);
+                this.model.add(shell);
+
+                // Orbiting Rings
+                const createRing = (radius, color, rotationX, rotationY) => {
+                    const geo = new THREE.TorusGeometry(radius, 0.05, 16, 100);
+                    const mat = new THREE.MeshStandardMaterial({ color: color, metalness: 1.0, roughness: 0.2 });
+                    const ring = new THREE.Mesh(geo, mat);
+                    ring.rotation.x = rotationX;
+                    ring.rotation.y = rotationY;
+                    this.model.add(ring);
+                };
+
+                createRing(2.8, 0x94a3b8, Math.PI/2, 0);
+                createRing(3.2, 0xcbd5e1, Math.PI/3, Math.PI/4);
+
+                this.setupModel(this.model);
+            }
+
+            /**
+             * Prepares the loaded/generated model for the scene.
+             */
+            setupModel(sceneObject) {
+                this.model = sceneObject;
+                
+                // Cache materials to allow toggling back from X-Ray mode
+                this.model.traverse((child) => {
+                    if (child.isMesh) {
+                        this.originalMaterials.set(child.uuid, child.material);
+                    }
+                });
+
+                // Prepare for Wow Factor entrance animation
+                this.model.scale.set(0.001, 0.001, 0.001);
+                this.model.rotation.y = Math.PI * 2;
+
+                this.scene.add(this.model);
+                
+                // Inject UI Hotspots
+                this.createHotspots();
+            }
+
+            /**
+             * Executes the cinematic entrance and reveals the UI.
+             */
+            onLoadComplete() {
+                // Fade out loader UI
+                this.overlay.style.opacity = '0';
+                setTimeout(() => { this.overlay.style.display = 'none'; }, 800);
+
+                this.resumeRender();
+
+                // "Wow Factor": GSAP Elastic Scale & Spin Entrance
+                gsap.to(this.model.scale, {
+                    x: 1, y: 1, z: 1,
+                    duration: 2.5,
+                    ease: "elastic.out(1, 0.5)",
+                    delay: 0.3
+                });
+
+                gsap.to(this.model.rotation, {
+                    y: 0,
+                    duration: 3,
+                    ease: "power3.out",
+                    delay: 0.1
+                });
+
+                // Staggered reveal of annotation nodes
+                setTimeout(() => {
+                    this.hotspotElements.forEach((item, index) => {
+                        gsap.to(item.element, { 
+                            opacity: 1, 
+                            duration: 0.5, 
+                            delay: index * 0.15 
+                        });
+                    });
+                }, 1200);
+            }
+
+            /**
+             * Instantiates HTML elements based on 3D coordinate definitions.
+             */
+            createHotspots() {
+                this.annotations.forEach((anno) => {
+                    const el = document.createElement('div');
+                    el.className = 'annotation-point group';
+                    el.id = anno.id;
+                    
+                    const pulse = document.createElement('div');
+                    pulse.className = 'pulse';
+                    el.appendChild(pulse);
+
+                    // Optional: Add a label that appears on hover
+                    const tooltip = document.createElement('div');
+                    tooltip.className = 'absolute left-1/2 -top-10 -translate-x-1/2 bg-slate-800 text-white text-xs font-bold px-2 py-1 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none shadow-lg';
+                    tooltip.textContent = anno.title;
+                    el.appendChild(tooltip);
+
+                    // Interactivity binding
+                    el.addEventListener('click', () => this.handleHotspotClick(anno));
+                    
+                    this.hotspotsContainer.appendChild(el);
+                    this.hotspotElements.push({ element: el, position: anno.pos });
+                });
+            }
+
+            /**
+             * Handles node selection: Drives the sidebar UI and triggers cinematic camera motion.
+             */
+            handleHotspotClick(annotation) {
+                // 1. Data population
+                this.sidebarTitle.textContent = annotation.title;
+                this.sidebarDesc.textContent = annotation.desc;
+
+                // 2. UI Animation (Tailwind classes managed by JS)
+                this.sidebar.classList.remove('translate-x-full', 'md:translate-x-[120%]', 'opacity-0');
+
+                // 3. Cinematic Camera GSAP Animation
+                // Calculate a framing offset so the camera doesn't clip into the model
+                const offsetDirection = new THREE.Vector3(1, 0.5, 1).normalize();
+                const distance = 4; // Distance from the node
+                const targetCamPos = new THREE.Vector3().copy(annotation.pos).add(offsetDirection.multiplyScalar(distance));
+
+                // Animate Camera Position
+                gsap.to(this.camera.position, {
+                    x: targetCamPos.x,
+                    y: targetCamPos.y,
+                    z: targetCamPos.z,
+                    duration: 1.5,
+                    ease: "power3.inOut"
+                });
+
+                // Animate OrbitControls Target (Look-at point)
+                gsap.to(this.controls.target, {
+                    x: annotation.pos.x,
+                    y: annotation.pos.y,
+                    z: annotation.pos.z,
+                    duration: 1.5,
+                    ease: "power3.inOut",
+                    onUpdate: () => this.controls.update() // Crucial for OrbitControls to follow the animation
+                });
+            }
+
+            closeSidebar() {
+                this.sidebar.classList.add('translate-x-full', 'md:translate-x-[120%]', 'opacity-0');
+            }
+
+            resetCamera() {
+                this.closeSidebar();
+                
+                // Return to default view
+                gsap.to(this.camera.position, {
+                    x: this.defaultCameraPos.x,
+                    y: this.defaultCameraPos.y,
+                    z: this.defaultCameraPos.z,
+                    duration: 1.5,
+                    ease: "power3.inOut"
+                });
+                gsap.to(this.controls.target, {
+                    x: 0, y: 0, z: 0,
+                    duration: 1.5,
+                    ease: "power3.inOut",
+                    onUpdate: () => this.controls.update()
+                });
+            }
+
+            /**
+             * Gamification Feature: Swaps all mesh materials to a holographic wireframe shader.
+             */
+            toggleXray() {
+                this.isXray = !this.isXray;
+                
+                const icon = this.xrayBtn.querySelector('svg');
+
+                if (this.isXray) {
+                    // Update Button UI
+                    this.xrayBtn.classList.add('border-sky-400', 'text-sky-300');
+                    icon.classList.add('text-white');
+
+                    // Apply Holographic Material
+                    const xrayMaterial = new THREE.MeshBasicMaterial({
+                        color: 0x38bdf8,
+                        wireframe: true,
+                        transparent: true,
+                        opacity: 0.15,
+                        blending: THREE.AdditiveBlending,
+                        depthWrite: false
+                    });
+
+                    this.model.traverse((child) => {
+                        if (child.isMesh) {
+                            child.material = xrayMaterial;
+                        }
+                    });
+                } else {
+                    // Restore UI
+                    this.xrayBtn.classList.remove('border-sky-400', 'text-sky-300');
+                    icon.classList.remove('text-white');
+
+                    // Restore Original Physical Materials
+                    this.model.traverse((child) => {
+                        if (child.isMesh && this.originalMaterials.has(child.uuid)) {
+                            child.material = this.originalMaterials.get(child.uuid);
+                        }
+                    });
+                }
+            }
+
+            /**
+             * Core projection logic. Maps 3D coordinates to 2D CSS space every frame.
+             */
+            updateHotspots() {
+                if (!this.camera || !this.renderer) return;
+
+                const widthHalf = this.container.clientWidth / 2;
+                const heightHalf = this.container.clientHeight / 2;
+
+                this.hotspotElements.forEach(item => {
+                    const vector = item.position.clone();
+                    
+                    // Account for any model rotation/scaling
+                    if(this.model) {
+                        vector.applyMatrix4(this.model.matrixWorld);
+                    }
+
+                    // Project to camera screen space [-1, 1]
+                    vector.project(this.camera);
+
+                    // Hide if node is behind the camera near plane
+                    if (vector.z > 1) {
+                        item.element.style.transform = `translate(-50%, -50%) scale(0)`;
+                        return;
+                    }
+
+                    // Convert normalized device coordinates to pixels
+                    const x = (vector.x * widthHalf) + widthHalf;
+                    const y = -(vector.y * heightHalf) + heightHalf;
+
+                    // Apply CSS transform. Center origin via translate(-50%, -50%)
+                    item.element.style.transform = `translate(-50%, -50%) translate(${x}px, ${y}px) scale(1)`;
+                });
+            }
+
+            /**
+             * Main Render Loop
+             */
+            render() {
+                if (!this.isRendering) return;
+
+                this.animationFrameId = requestAnimationFrame(this.render);
+
+                // Idle rotation (only when user is not manually orbiting via controls)
+                if (this.model && !this.controls.state) { 
+                    this.model.rotation.y += 0.0015;
+                }
+
+                // Update physics/math
+                this.controls.update();
+                this.updateHotspots();
+                
+                // Draw frame
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            pauseRender() {
+                if (!this.isRendering) return;
+                console.log("[Engine] IntersectionObserver: Canvas out of view. Pausing render loop to conserve GPU.");
+                this.isRendering = false;
+                if (this.animationFrameId) {
+                    cancelAnimationFrame(this.animationFrameId);
+                }
+            }
+
+            resumeRender() {
+                if (this.isRendering || !this.isInitialized) return;
+                console.log("[Engine] IntersectionObserver: Canvas visible. Resuming render loop.");
+                this.isRendering = true;
+                this.render();
+            }
+
+            onWindowResize() {
+                if (!this.camera || !this.renderer) return;
+                const width = this.container.clientWidth;
+                const height = this.container.clientHeight;
+                
+                this.camera.aspect = width / height;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(width, height);
+            }
+
+            /**
+             * Memory Management: Strict cleanup protocol to prevent memory leaks in SPAs.
+             */
+            dispose() {
+                this.pauseRender();
+                this.observer.disconnect();
+                window.removeEventListener('resize', this.onWindowResize);
+                
+                if (this.scene) {
+                    this.scene.traverse((object) => {
+                        if (!object.isMesh) return;
+                        
+                        object.geometry.dispose();
+                        
+                        if (object.material.isMaterial) {
+                            this.cleanMaterial(object.material);
+                        } else if (Array.isArray(object.material)) {
+                            for (const material of object.material) this.cleanMaterial(material);
+                        }
+                    });
+                }
+                
+                if (this.renderer) {
+                    this.renderer.dispose();
+                }
+
+                console.log("[Engine] Memory disposed completely.");
+            }
+
+            cleanMaterial(material) {
+                material.dispose();
+                // Dispose of associated textures
+                for (const key of Object.keys(material)) {
+                    const value = material[key];
+                    if (value && typeof value === 'object' && 'minFilter' in value) {
+                        value.dispose();
+                    }
+                }
+            }
+        }
+
+        // Initialize engine on DOM load
+        document.addEventListener('DOMContentLoaded', () => {
+            window.viewer3D = new Viewer3D(); // Attached to window for easy console debugging
+        });
+    </script>
+</body>
+</html>

@@ -59,6 +59,18 @@ async function initDB() {
             "ALTER TABLE leaderboard ADD INDEX  idx_user       (user_id)",
             "ALTER TABLE leaderboard ADD INDEX  idx_score      (integrity_score DESC)",
         ]) { try { await pool.query(sql); } catch (_) {} }
+        
+        await pool.query(`
+            CREATE TABLE IF NOT EXISTS anatomy_leaderboard (
+                id               INT AUTO_INCREMENT PRIMARY KEY,
+                player_name      VARCHAR(255) NOT NULL,
+                score            INT          NOT NULL,
+                duration_seconds INT          NOT NULL,
+                model_tested     VARCHAR(255) NOT NULL,
+                created_at       TIMESTAMP    DEFAULT CURRENT_TIMESTAMP,
+                INDEX idx_score  (score DESC)
+            )
+        `);
 
     } catch (error) { console.error('Database initialization failed:', error); }
 }
@@ -325,6 +337,119 @@ ${dynamicStateMachine}
 
         res.status(200).json({ response: responseText, aiAudioBase64 });
     } catch { res.status(500).json({ error: 'Failed to connect to AI Core.' }); }
+});
+
+// 12. Fetch Bone Summary (For Anatomy Viewer)
+app.post('/api/bone-summary', async (req, res) => {
+    try {
+        const { boneName } = req.body;
+        if (!boneName) return res.status(400).json({ error: 'Missing bone name' });
+        if (!GEMINI_API_KEY) return res.status(500).json({ error: 'AI Summary unavailable (No API Key).' });
+
+        const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+        
+        const cleanName = boneName.replace(/_/g, ' ');
+
+        const result = await model.generateContent(
+            `You are a professional medical AI. The user has selected the anatomical structure: "${cleanName}". 
+Provide a very concise, 2-sentence clinical description of its function and importance. Be direct and professional.`
+        );
+        
+        res.json({ summary: result.response.text() });
+    } catch (e) {
+        console.error('Bone Summary Error:', e);
+        res.status(500).json({ error: 'System was unable to generate a summary for this bone.' });
+    }
+});
+
+// 13. AI Chat Endpoint
+app.post('/api/chat', async (req, res) => {
+    try {
+        const { message, history, context } = req.body;
+        if (!message) return res.status(400).json({ error: 'Missing message' });
+        if (!GEMINI_API_KEY) return res.status(500).json({ error: 'AI Chat unavailable (No API Key).' });
+
+        const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
+        
+        // Define System Instruction
+        let sysInstr = "You are mediCrisis AI, a highly advanced medical teaching assistant. Keep responses clinical, concise, and focused on anatomy.";
+        if (context) {
+            sysInstr += ` The user is currently inspecting the 3D structure: "${context}". If relevant, relate your answers to this structure.`;
+        }
+        
+        const model = genAI.getGenerativeModel({ 
+            model: 'gemini-2.5-flash',
+            systemInstruction: sysInstr
+        });
+
+        const chat = model.startChat({
+            history: history || []
+        });
+
+        const result = await chat.sendMessage(message);
+        res.json({ response: result.response.text() });
+    } catch (e) {
+        console.error('Chat Error:', e);
+        res.status(500).json({ error: 'Failed to generate chat response.' });
+    }
+});
+
+// 14. Submit Anatomy Test Score
+app.post('/api/anatomy/telemetry', async (req, res) => {
+    try {
+        const { player_name, score, duration_seconds, model_tested } = req.body;
+        if (!player_name || score === undefined || !duration_seconds || !model_tested) {
+            return res.status(400).json({ error: 'Missing anatomy telemetry data' });
+        }
+        
+        await pool.query(
+            `INSERT INTO anatomy_leaderboard (player_name, score, duration_seconds, model_tested) VALUES (?, ?, ?, ?)`,
+            [player_name, score, duration_seconds, model_tested]
+        );
+        
+        const newRecord = { player_name, score, duration_seconds, model_tested, created_at: new Date().toISOString() };
+        io.to('public').emit('new_anatomy_score', newRecord);
+        
+        res.status(201).json({ status: 'success' });
+    } catch (err) {
+        console.error('Anatomy Telemetry Error:', err);
+        res.status(500).json({ error: 'Server error saving anatomy score' });
+    }
+});
+
+// 15. Fetch Anatomy Leaderboard
+app.get('/api/anatomy/leaderboard', async (req, res) => {
+    try {
+        const [rows] = await pool.query(`
+            SELECT id, player_name, score, duration_seconds, model_tested, created_at
+            FROM anatomy_leaderboard ORDER BY score DESC, duration_seconds ASC LIMIT 100
+        `);
+        res.json(rows);
+    } catch { res.status(500).json({ error: 'Database query failed' }); }
+});
+
+// 16. Admin Fetch Anatomy Leaderboard
+app.get('/api/admin/anatomy/leaderboard', requireAdmin, async (req, res) => {
+    try {
+        const [rows] = await pool.query(`SELECT * FROM anatomy_leaderboard ORDER BY created_at DESC LIMIT 500`);
+        res.json(rows);
+    } catch { res.status(500).json({ error: 'Database query failed' }); }
+});
+
+// 17. Admin Export Anatomy CSV
+app.get('/api/admin/anatomy/export', requireAdmin, async (req, res) => {
+    try {
+        const [rows] = await pool.query(`SELECT * FROM anatomy_leaderboard ORDER BY created_at DESC`);
+        const header = ['ID','Player Name','Score','Duration (sec)','Model Tested','Timestamp'].join(',');
+        const csv    = [header, ...rows.map(r =>
+            [r.id, `"${r.player_name}"`, r.score, r.duration_seconds, `"${r.model_tested}"`, r.created_at].join(',')
+        )].join('\n');
+
+        res.setHeader('Content-Type', 'text/csv');
+        res.setHeader('Content-Disposition', 'attachment; filename="medicrisis_anatomy_export.csv"');
+        res.send(csv);
+    } catch { res.status(500).json({ error: 'Export failed' }); }
 });
 
 // 11. Shutdown Server

@@ -13,6 +13,7 @@ class MedicrisisNavbar extends HTMLElement {
     // Determine which page is active
     const isHome = currentPath.endsWith('index.html') || currentPath.endsWith('/');
     const isTeam = currentPath.endsWith('team.html');
+    const isAnatomy = currentPath.endsWith('anatomy-hub.html') || currentPath.endsWith('anatomy-viewer.html') || currentPath.endsWith('anatomy-test.html');
     const isLeaderboard = currentPath.endsWith('leaderboard.html');
     const isAdmin = currentPath.endsWith('admin.html');
     const isDemo = currentPath.endsWith('demo.html');
@@ -53,6 +54,10 @@ class MedicrisisNavbar extends HTMLElement {
           <a href="index.html" class="nav-link relative px-4 sm:px-5 py-2 text-[10px] sm:text-xs uppercase tracking-widest font-bold text-black/60 hover:text-white transition-colors group overflow-hidden rounded-full hover-trigger font-doto ${isHome ? 'pointer-events-none' : ''}">
             <span class="relative z-10 ${isHome ? '!text-black !font-black' : ''}">Home</span>
             <div class="absolute inset-0 bg-black translate-y-[100%] group-hover:translate-y-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] rounded-full ${isHome ? '!translate-y-0 !bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : ''}"></div>
+          </a>
+          <a href="anatomy-hub.html" class="nav-link relative px-4 sm:px-5 py-2 text-[10px] sm:text-xs uppercase tracking-widest font-bold text-black/60 hover:text-white transition-colors group overflow-hidden rounded-full hover-trigger font-doto ${isAnatomy ? 'pointer-events-none' : ''}">
+            <span class="relative z-10 ${isAnatomy ? '!text-black !font-black' : ''}">Anatomy Hub</span>
+            <div class="absolute inset-0 bg-black translate-y-[100%] group-hover:translate-y-0 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] rounded-full ${isAnatomy ? '!translate-y-0 !bg-white shadow-[0_2px_8px_rgba(0,0,0,0.06)]' : ''}"></div>
           </a>
           <a href="team.html" class="nav-link relative px-4 sm:px-5 py-2 text-[10px] sm:text-xs uppercase tracking-widest font-bold text-black/60 hover:text-white transition-colors group overflow-hidden rounded-full hover-trigger font-doto ${isTeam ? 'pointer-events-none' : ''}">
             <span class="relative z-10 ${isTeam ? '!text-black !font-black' : ''}">The Team</span>

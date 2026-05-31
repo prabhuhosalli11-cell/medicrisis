@@ -443,6 +443,13 @@
 
       <!-- Controls Row -->
       <div class="glass rounded-2xl p-4 mb-4 border border-black/8 flex flex-wrap items-center gap-3">
+        <!-- Mode Toggle -->
+        <div class="flex items-center gap-1 bg-black/5 p-1 rounded-full border border-black/10 mr-2">
+          <button onclick="switchAdminMode('surgery')" id="btn-mode-surgery" class="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all bg-white text-black shadow-sm font-doto">Surgery</button>
+          <button onclick="switchAdminMode('anatomy')" id="btn-mode-anatomy" class="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all text-black/40 hover:text-black font-doto">Anatomy</button>
+        </div>
+
+      <div class="glass rounded-2xl p-4 mb-4 border border-black/8 flex flex-wrap items-center gap-3">
         <input type="text" id="searchInput" placeholder="Search by name…" class="input-field flex-1"
           style="min-width:200px" oninput="filterTable()">
         <button onclick="exportCSV()" id="exportBtn"
@@ -460,7 +467,7 @@
         <div class="scroll-table">
           <table class="data-table" id="dataTable">
             <thead class="sticky top-0 z-10 font-doto" style="background:rgba(255,255,255,.95)">
-              <tr>
+              <tr id="tableHeaders">
                 <th>ID</th>
                 <th>Surgeon</th>
                 <th>Score</th>
@@ -487,6 +494,31 @@
   <script>
     let adminToken = sessionStorage.getItem('admin_token');
     let allRows = [];
+    let currentAdminMode = 'surgery'; // 'surgery' | 'anatomy'
+
+    function switchAdminMode(mode) {
+      if(currentAdminMode === mode) return;
+      currentAdminMode = mode;
+      
+      const btnS = document.getElementById('btn-mode-surgery');
+      const btnA = document.getElementById('btn-mode-anatomy');
+      
+      if(mode === 'surgery') {
+        btnS.className = "px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all bg-white text-black shadow-sm font-doto";
+        btnA.className = "px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all text-black/40 hover:text-black font-doto";
+        document.getElementById('tableHeaders').innerHTML = `
+          <th>ID</th><th>Surgeon</th><th>Score</th><th>Duration</th><th>Status</th><th>Timestamp</th>
+        `;
+      } else {
+        btnA.className = "px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all bg-white text-black shadow-sm font-doto";
+        btnS.className = "px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all text-black/40 hover:text-black font-doto";
+        document.getElementById('tableHeaders').innerHTML = `
+          <th>ID</th><th>Surgeon</th><th>Score</th><th>Duration</th><th>Model</th><th>Timestamp</th>
+        `;
+      }
+      
+      loadAdminData();
+    }
 
     // VR Cursor
     const vrCursor = document.getElementById('vr-cursor');
@@ -546,7 +578,8 @@
         if (success) {
           showPanel();
         } else {
-          showPanel();
+          document.getElementById('loginError').classList.remove('hidden');
+          btn.innerHTML = '<i class="fa-solid fa-unlock-keyhole"></i> Authenticate';
         }
       } catch {
         document.getElementById('loginError').classList.remove('hidden');
@@ -571,11 +604,22 @@
       attachHover();
     }
 
-    function sortData(d) { return [...d].sort((a, b) => { const diff = (b.integrity_score || 0) - (a.integrity_score || 0); return diff !== 0 ? diff : (a.duration_seconds || 0) - (b.duration_seconds || 0); }); }
+    function sortData(d) {
+      return [...d].sort((a, b) => {
+        if(currentAdminMode === 'anatomy') {
+          const diff = (b.score || 0) - (a.score || 0);
+          return diff !== 0 ? diff : (a.duration_seconds || 0) - (b.duration_seconds || 0);
+        } else {
+          const diff = (b.integrity_score || 0) - (a.integrity_score || 0);
+          return diff !== 0 ? diff : (a.duration_seconds || 0) - (b.duration_seconds || 0);
+        }
+      });
+    }
 
     async function loadAdminData() {
       try {
-        const res = await fetch('http://localhost:3000/api/admin/leaderboard', { headers: { Authorization: `Bearer ${adminToken}` } });
+        const endpoint = currentAdminMode === 'surgery' ? 'http://localhost:3000/api/admin/leaderboard' : 'http://localhost:3000/api/admin/anatomy/leaderboard';
+        const res = await fetch(endpoint, { headers: { Authorization: `Bearer ${adminToken}` } });
         if (res.status === 403 || res.status === 401) {
           sessionStorage.removeItem('admin_token');
           adminToken = null;
@@ -593,12 +637,20 @@
     }
 
     function renderStats(rows) {
-      const scores = rows.map(r => parseInt(r.integrity_score) || 0);
-      const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
-      const completed = rows.filter(r => (r.surgery_status || '').toLowerCase() === 'completed').length;
-      document.getElementById('statTotal').textContent = rows.length;
-      document.getElementById('statAvg').textContent = avg + '%';
-      document.getElementById('statRate').textContent = rows.length ? Math.round(completed / rows.length * 100) + '%' : '—';
+      if(currentAdminMode === 'surgery') {
+        const scores = rows.map(r => parseInt(r.integrity_score) || 0);
+        const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+        const completed = rows.filter(r => (r.surgery_status || '').toLowerCase() === 'completed').length;
+        document.getElementById('statTotal').textContent = rows.length;
+        document.getElementById('statAvg').textContent = avg + '%';
+        document.getElementById('statRate').textContent = rows.length ? Math.round(completed / rows.length * 100) + '%' : '—';
+      } else {
+        const scores = rows.map(r => parseInt(r.score) || 0);
+        const avg = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 0;
+        document.getElementById('statTotal').textContent = rows.length;
+        document.getElementById('statAvg').textContent = avg + '%';
+        document.getElementById('statRate').textContent = '—'; // Not applicable to anatomy mode
+      }
     }
 
     function filterTable() {
@@ -611,26 +663,39 @@
 
     function renderTable(rows) {
       if (!rows.length) { document.getElementById('tableBody').innerHTML = '<tr><td colspan="6" class="text-center py-12 text-black/25">No records match your filter.</td></tr>'; return; }
+      
       document.getElementById('tableBody').innerHTML = rows.map(r => {
         const rank = allRows.indexOf(r) + 1;
-        const st = (r.surgery_status || '').toLowerCase();
-        let statusBadge = '';
-        if (st === 'completed') {
-          statusBadge = `<span class="text-[0.6rem] font-bold text-green-600 bg-green-50 border border-green-200 rounded-full px-2 py-0.5"><i class="fa-solid fa-check mr-1"></i>Success</span>`;
-        } else if (st === 'stopped' || st === 'failed') {
-          statusBadge = `<span class="text-[0.6rem] font-bold text-red-500 bg-red-50 border border-red-200 rounded-full px-2 py-0.5"><i class="fa-solid fa-xmark mr-1"></i>Failed</span>`;
-        } else {
-          statusBadge = `<span class="text-[0.6rem] font-bold text-gray-500 bg-gray-100 border border-gray-200 rounded-full px-2 py-0.5"><i class="fa-solid fa-minus mr-1"></i>Abandoned</span>`;
-        }
         const ts = r.created_at ? new Date(r.created_at).toLocaleString() : '—';
-        return `<tr>
-          <td class="font-doto text-black font-bold">${rank}</td>
-          <td class="font-bold text-black">${r.player_name}</td>
-          <td class="font-poppins font-black" style="letter-spacing:-0.02em">${r.integrity_score}%</td>
-          <td class="font-doto text-black/80 font-medium">${formatTime(r.duration_seconds)}</td>
-          <td>${statusBadge}</td>
-          <td class="font-doto text-black/80 text-xs font-medium">${ts}</td>
-        </tr>`;
+        
+        if (currentAdminMode === 'surgery') {
+          const st = (r.surgery_status || '').toLowerCase();
+          let statusBadge = '';
+          if (st === 'completed') {
+            statusBadge = `<span class="text-[0.6rem] font-bold text-green-600 bg-green-50 border border-green-200 rounded-full px-2 py-0.5"><i class="fa-solid fa-check mr-1"></i>Success</span>`;
+          } else if (st === 'stopped' || st === 'failed') {
+            statusBadge = `<span class="text-[0.6rem] font-bold text-red-500 bg-red-50 border border-red-200 rounded-full px-2 py-0.5"><i class="fa-solid fa-xmark mr-1"></i>Failed</span>`;
+          } else {
+            statusBadge = `<span class="text-[0.6rem] font-bold text-gray-500 bg-gray-100 border border-gray-200 rounded-full px-2 py-0.5"><i class="fa-solid fa-minus mr-1"></i>Abandoned</span>`;
+          }
+          return `<tr>
+            <td class="font-doto text-black font-bold">${rank}</td>
+            <td class="font-bold text-black">${r.player_name}</td>
+            <td class="font-poppins font-black" style="letter-spacing:-0.02em">${r.integrity_score}%</td>
+            <td class="font-doto text-black/80 font-medium">${formatTime(r.duration_seconds)}</td>
+            <td>${statusBadge}</td>
+            <td class="font-doto text-black/80 text-xs font-medium">${ts}</td>
+          </tr>`;
+        } else {
+          return `<tr>
+            <td class="font-doto text-black font-bold">${rank}</td>
+            <td class="font-bold text-black">${r.player_name}</td>
+            <td class="font-poppins font-black" style="letter-spacing:-0.02em">${r.score}%</td>
+            <td class="font-doto text-black/80 font-medium">${formatTime(r.duration_seconds)}</td>
+            <td class="font-bold text-black/80">${r.model_tested || '—'}</td>
+            <td class="font-doto text-black/80 text-xs font-medium">${ts}</td>
+          </tr>`;
+        }
       }).join('');
       attachHover();
     }
@@ -639,11 +704,14 @@
       const btn = document.getElementById('exportBtn');
       btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generating…';
       try {
-        const res = await fetch(`http://localhost:3000/api/export/csv?hospital_id=public`, { headers: { Authorization: `Bearer ${adminToken}` } });
+        const endpoint = currentAdminMode === 'surgery' 
+            ? 'http://localhost:3000/api/export/csv?hospital_id=public'
+            : 'http://localhost:3000/api/admin/anatomy/export';
+        const res = await fetch(endpoint, { headers: { Authorization: `Bearer ${adminToken}` } });
         if (!res.ok) throw new Error();
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
-        const a = document.createElement('a'); a.href = url; a.download = 'medicrisis_export.csv'; a.click();
+        const a = document.createElement('a'); a.href = url; a.download = currentAdminMode === 'surgery' ? 'medicrisis_export.csv' : 'medicrisis_anatomy_export.csv'; a.click();
       } catch (e) { alert('Export failed. Is the server running?'); }
       btn.innerHTML = '<i class="fa-solid fa-file-csv"></i> Export CSV';
     }

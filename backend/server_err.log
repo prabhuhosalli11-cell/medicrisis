@@ -1,0 +1,21 @@
+Chat Error: GoogleGenerativeAIError: [GoogleGenerativeAI Error]: First content should be with role 'user', got model
+    at validateChatHistory (C:\xampp\htdocs\medicrisis\backend\node_modules\@google\generative-ai\dist\index.js:1052:19)
+    at new ChatSession (C:\xampp\htdocs\medicrisis\backend\node_modules\@google\generative-ai\dist\index.js:1149:13)
+    at GenerativeModel.startChat (C:\xampp\htdocs\medicrisis\backend\node_modules\@google\generative-ai\dist\index.js:1401:16)
+    at C:\xampp\htdocs\medicrisis\backend\server.js:386:28
+    at Layer.handleRequest (C:\xampp\htdocs\medicrisis\backend\node_modules\router\lib\layer.js:152:17)
+    at next (C:\xampp\htdocs\medicrisis\backend\node_modules\router\lib\route.js:157:13)
+    at Route.dispatch (C:\xampp\htdocs\medicrisis\backend\node_modules\router\lib\route.js:117:3)
+    at handle (C:\xampp\htdocs\medicrisis\backend\node_modules\router\index.js:435:11)
+    at Layer.handleRequest (C:\xampp\htdocs\medicrisis\backend\node_modules\router\lib\layer.js:152:17)
+    at C:\xampp\htdocs\medicrisis\backend\node_modules\router\index.js:295:15
+Bone Summary Error: GoogleGenerativeAIFetchError: [GoogleGenerativeAI Error]: Error fetching from https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent: [503 Service Unavailable] This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.
+    at handleResponseNotOk (C:\xampp\htdocs\medicrisis\backend\node_modules\@google\generative-ai\dist\index.js:434:11)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async makeRequest (C:\xampp\htdocs\medicrisis\backend\node_modules\@google\generative-ai\dist\index.js:403:9)
+    at async generateContent (C:\xampp\htdocs\medicrisis\backend\node_modules\@google\generative-ai\dist\index.js:867:22)
+    at async C:\xampp\htdocs\medicrisis\backend\server.js:354:24 {
+  status: 503,
+  statusText: 'Service Unavailable',
+  errorDetails: undefined
+}

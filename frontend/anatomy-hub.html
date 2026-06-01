@@ -548,7 +548,7 @@
       vec2 fc=abs(cl-.5);
       float o=step(fc.x,hs)*step(fc.y,hs)-step(fc.x,hs-bw)*step(fc.y,hs-bw);
       vec3 bg=vec3(1.);
-      vec3 ln=vec3(0.);
+      vec3 ln=mix(vec3(0.82),vec3(0.55),push);
       float la=0.5+push*.5;
       
       float alpha = 1.0;

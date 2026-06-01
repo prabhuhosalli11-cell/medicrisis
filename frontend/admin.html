@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
-  <script src="https://unpkg.com/@studio-freight/lenis@1.0.42/dist/lenis.min.js"></script>
+  <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
   <script
     type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170/build/three.module.js"}}</script>
   <script>tailwind.config = { theme: { extend: { fontFamily: { doto: ['Doto'], inter: ['Inter'] } } } }</script>
@@ -303,7 +303,6 @@
     }
 
     .scroll-table {
-      scroll-behavior: smooth;
       overflow-y: auto;
       max-height: calc(100vh - 420px);
       overscroll-behavior-y: contain;
@@ -448,6 +447,7 @@
           <button onclick="switchAdminMode('surgery')" id="btn-mode-surgery" class="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all bg-white text-black shadow-sm font-doto">Surgery</button>
           <button onclick="switchAdminMode('anatomy')" id="btn-mode-anatomy" class="px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest transition-all text-black/40 hover:text-black font-doto">Anatomy</button>
         </div>
+      </div>
 
       <div class="glass rounded-2xl p-4 mb-4 border border-black/8 flex flex-wrap items-center gap-3">
         <input type="text" id="searchInput" placeholder="Search by name…" class="input-field flex-1"
@@ -738,6 +738,7 @@
         const lenis = new Lenis({
           wrapper: scrollTable,
           content: document.getElementById('dataTable'),
+          eventsTarget: scrollTable,
           duration: 1.2,
           easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
           orientation: 'vertical',

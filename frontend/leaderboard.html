@@ -178,7 +178,6 @@
 
     /* Smooth Leaderboard Scrollbar */
     .scroll-container {
-      scroll-behavior: smooth;
       overflow-y: auto;
       overflow-x: hidden;
       overscroll-behavior-y: contain;
@@ -314,15 +313,7 @@
       letter-spacing: -0.02em;
     }
 
-    .scroll-container {
-      overflow-y: auto;
-      overflow-x: hidden;
-      scrollbar-width: none;
-    }
 
-    .scroll-container::-webkit-scrollbar {
-      display: none;
-    }
 
     .new-entry {
       animation: newGlow 1.5s ease-out;
@@ -645,7 +636,7 @@
         </div>
 
         <!-- Leaderboard (only this scrolls) -->
-        <div id="leaderboard" class="scroll-container min-h-0 flex flex-col gap-2 flex-1 p-3">
+        <div id="leaderboard" class="scroll-container min-h-0 flex-1 p-3">
           <div id="leaderboard-content" class="flex flex-col gap-2 min-h-full">
             <div id="emptyState" class="rounded-2xl p-12 text-center">
               <i class="fa-solid fa-satellite-dish text-4xl text-black/30 mb-4"></i>
@@ -778,6 +769,7 @@
       lenis = new Lenis({
         wrapper: wrapper,
         content: content,
+        eventsTarget: wrapper,
         lerp: 0.05,
         smoothWheel: true
       });

@@ -28,10 +28,18 @@
         body, html {
             margin: 0; padding: 0; width: 100%; height: 100%;
             overflow: hidden;
-            background-color: #020617; /* Very dark slate for 3D background */
+            background-color: #ffffff;
             color: #050505;
             font-family: 'Inter', sans-serif;
             cursor: none;
+        }
+
+        #grid-canvas {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            width: 100%;
+            height: 100%;
         }
 
         #canvas-container {
@@ -43,13 +51,13 @@
 
         /* Loading Spinner */
         #loading-overlay {
-            position: fixed; inset: 0; background: #020617; z-index: 50;
+            position: fixed; inset: 0; background: #ffffff; z-index: 50;
             display: flex; flex-direction: column; align-items: center; justify-content: center;
             transition: opacity 0.8s ease;
         }
         .spinner {
-            width: 50px; height: 50px; border: 3px solid rgba(255, 255, 255, 0.05);
-            border-top-color: #38bdf8; border-radius: 50%;
+            width: 50px; height: 50px; border: 3px solid rgba(0, 0, 0, 0.1);
+            border-top-color: #000; border-radius: 50%;
             animation: spin 1s cubic-bezier(0.68, -0.55, 0.265, 1.55) infinite;
         }
         @keyframes spin { to { transform: rotate(360deg); } }
@@ -102,12 +110,15 @@
         <div class="brackets"></div>
     </div>
 
+    <!-- Grid Canvas -->
+    <canvas id="grid-canvas"></canvas>
+
     <!-- 3D Canvas -->
     <main id="canvas-container">
         <!-- Loading Overlay -->
         <div id="loading-overlay">
-            <div class="spinner mb-4 shadow-[0_0_20px_rgba(56,189,248,0.5)]"></div>
-            <p class="text-sky-400 text-xs font-bold tracking-[0.2em] uppercase font-doto">Mounting Asset</p>
+            <div class="spinner mb-4"></div>
+            <p class="text-black/40 text-xs font-bold tracking-[0.2em] uppercase font-doto">Mounting Asset</p>
         </div>
         <canvas id="webgl-canvas"></canvas>
     </main>
@@ -118,7 +129,7 @@
     </a>
 
     <!-- Reset Global Rotation (Hidden by default) -->
-    <button id="reset-view-btn" class="hover-trigger hidden fixed top-20 left-6 z-20 bg-sky-500/20 backdrop-blur-md border border-sky-500/50 text-sky-400 rounded-full px-5 py-3 text-xs font-bold uppercase tracking-widest flex items-center gap-2 transition-transform hover:scale-105">
+    <button id="reset-view-btn" class="hover-trigger hidden fixed top-20 left-6 z-20 bg-white/60 backdrop-blur-md border border-black/10 text-black/60 rounded-full px-5 py-3 text-xs font-bold uppercase tracking-widest flex items-center gap-2 transition-transform hover:scale-105 hover:text-black">
         <i class="fa-solid fa-arrows-rotate"></i> Resume Global Rotation
     </button>
 
@@ -516,6 +527,26 @@
         document.addEventListener('DOMContentLoaded', () => {
             window.anatomyViewer = new AnatomyViewer();
         });
+    </script>
+    <script type="module">
+        import * as THREE from 'three';
+        const gridVS = `varying vec2 vUv; void main(){vUv=uv;gl_Position=vec4(position,1.0);}`;
+        const gridFS = `uniform float uTime; uniform vec2 uMouse,uResolution; uniform float uIsLQ; varying vec2 vUv;
+        void main(){float a=uResolution.x/uResolution.y,gs=35.0;vec2 uv=vec2(vUv.x*a,vUv.y)*gs;vec2 mg=vec2((uMouse.x*.5+.5)*a,uMouse.y*.5+.5)*gs;vec2 cid=floor(uv),cc=cid+.5;float dm=distance(cc,mg);float wave=sin(dm*1.2-uTime*3.)*.06*smoothstep(12.,0.,dm);float push=smoothstep(8.,0.,dm);vec2 pd=normalize(cc-mg+.001);vec2 cl=fract(uv)-pd*push*.18-pd*wave;float hs=(.85-push*.2)*.5,bw=.025;vec2 fc=abs(cl-.5);float o=step(fc.x,hs)*step(fc.y,hs)-step(fc.x,hs-bw)*step(fc.y,hs-bw);vec3 bg=vec3(1.);vec3 ln=mix(vec3(0.82),vec3(0.55),push);float la=0.5+push*.5;float alpha = 1.0;
+        if (uIsLQ > 0.5) { alpha = 0.15 + smoothstep(12.0, 0.0, dm) * 0.4; }
+        gl_FragColor=vec4(mix(bg,ln,o*la), alpha);}`;
+        const canvas = document.getElementById('grid-canvas');
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
+        renderer.setClearColor(0x000000, 0);
+        renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 1));
+        const scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mouse = new THREE.Vector2();
+        const mat = new THREE.ShaderMaterial({ vertexShader: gridVS, fragmentShader: gridFS, uniforms: { uTime: { value: 0 }, uMouse: { value: new THREE.Vector2() }, uResolution: { value: new THREE.Vector2(innerWidth, innerHeight) }, uIsLQ: { value: document.documentElement.classList.contains('lq-mode') ? 1.0 : 0.0 } }, depthWrite: false, depthTest: false, transparent: true });
+        const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); mesh.frustumCulled = false; scene.add(mesh);
+        const clock = new THREE.Clock();
+        window.addEventListener('performanceModeChanged', (e) => { mat.uniforms.uIsLQ.value = e.detail.isHQ ? 0.0 : 1.0; });
+        addEventListener('mousemove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = -(e.clientY / innerHeight) * 2 + 1; if(typeof mat !== 'undefined' && mat.uniforms && mat.uniforms.uMouse) mat.uniforms.uMouse.value.copy(mouse); });
+        addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); mat.uniforms.uResolution.value.set(innerWidth, innerHeight); });
+        (function animate() { requestAnimationFrame(animate); mat.uniforms.uTime.value = clock.getElapsedTime(); mat.uniforms.uMouse.value.copy(mouse); renderer.render(scene, camera); })();
     </script>
 </body>
 </html>

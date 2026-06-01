@@ -393,7 +393,7 @@
                 const typingId = this.showTypingIndicator();
                 
                 try {
-                    const response = await fetch('http://localhost:3000/api/bone-summary', {
+                    const response = await fetch('http://127.0.0.1:3000/api/bone-summary', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ boneName })
@@ -426,7 +426,7 @@
                 const typingId = this.showTypingIndicator();
 
                 try {
-                    const response = await fetch('http://localhost:3000/api/chat', {
+                    const response = await fetch('http://127.0.0.1:3000/api/chat', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ 

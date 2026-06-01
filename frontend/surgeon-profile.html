@@ -344,7 +344,7 @@
     async function loadProfile() {
       document.getElementById('profileName').textContent = surgeon;
       try {
-        const res = await fetch(`http://localhost:3000/api/surgeon/${encodeURIComponent(surgeon)}/history`);
+        const res = await fetch(`http://127.0.0.1:3000/api/surgeon/${encodeURIComponent(surgeon)}/history`);
         if (!res.ok) throw new Error();
         sessions = await res.json();
         if (!sessions.length) { document.getElementById('profileSessions').textContent = 'No sessions found'; return; }
@@ -370,7 +370,7 @@
       btn.disabled = true;
       document.getElementById('aiAnalysis').innerHTML = '<p class="text-black/30 italic">Gemini is reviewing your career data…</p>';
       try {
-        const res = await fetch('http://localhost:3000/api/trend-analysis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player_name: surgeon, sessions }) });
+        const res = await fetch('http://127.0.0.1:3000/api/trend-analysis', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ player_name: surgeon, sessions }) });
         if (!res.ok) throw new Error();
         const { analysis } = await res.json();
         const html = analysis.split('\n\n').map(p => `<p>${p}</p>`).join('');

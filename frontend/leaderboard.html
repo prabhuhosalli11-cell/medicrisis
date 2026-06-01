@@ -18,7 +18,7 @@
   <script src="https://cdn.jsdelivr.net/npm/gsap@3.15/dist/gsap.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js"></script>
-  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js" async></script>
   <script
     type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170/build/three.module.js"}}</script>
   <script>tailwind.config = { theme: { extend: { fontFamily: { doto: ['Doto'], inter: ['Inter'], poppins: ['Poppins'] } } } }</script>
@@ -1041,7 +1041,7 @@
     }
     async function loadSurgeonTrend(name) {
       try {
-        const res = await fetch(`http://localhost:3000/api/surgeon/${encodeURIComponent(name)}/history`);
+        const res = await fetch(`http://127.0.0.1:3000/api/surgeon/${encodeURIComponent(name)}/history`);
         if (!res.ok) throw new Error();
         const rows = await res.json();
         const completedRows = rows.filter(r => (r.surgery_status || '').toLowerCase() === 'completed');
@@ -1133,7 +1133,7 @@
       document.getElementById('audioBtnIcon').className = 'fa-solid fa-circle-notch fa-spin';
       document.getElementById('audioBtnText').textContent = 'Loading audio…';
       try {
-        const res = await fetch('http://localhost:3000/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: activeModal.ai_debrief }) });
+        const res = await fetch('http://127.0.0.1:3000/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: activeModal.ai_debrief }) });
         if (!res.ok) throw new Error();
         const { audio } = await res.json();
         const bytes = atob(audio), ab = new Uint8Array(bytes.length);
@@ -1165,8 +1165,8 @@
       try {
         const hospital = 'public';
         const url = currentLeaderboardMode === 'anatomy' 
-          ? `http://localhost:3000/api/anatomy/leaderboard?hospital_id=${hospital}`
-          : `http://localhost:3000/api/leaderboard?hospital_id=${hospital}`;
+          ? `http://127.0.0.1:3000/api/anatomy/leaderboard?hospital_id=${hospital}`
+          : `http://127.0.0.1:3000/api/leaderboard?hospital_id=${hospital}`;
           
         const res = await fetch(url).catch(() => fetch(API_URL));
         if (!res || !res.ok) throw new Error();
@@ -1179,18 +1179,97 @@
 
     // ── Server Control (preserved) ─────────────────────
     let isServerOnline = false, globalSocket = null;
+    let serverCheckInterval = null;
+
     async function toggleServer() { isServerOnline ? stopNodeServer() : startNodeServer(); }
-    function setButtonStateOnline() { isServerOnline = true; const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); b.classList.remove('opacity-50', 'pointer-events-none'); b.querySelector('span').textContent = 'Stop Server'; b.querySelector('i').className = 'fa-solid fa-stop transition-transform'; b.className = 'relative overflow-hidden z-10 bg-[#ff3b5c]/10 text-[#ff3b5c] px-8 py-3 rounded-full font-bold text-xs uppercase tracking-widest transition-all duration-300 hover:scale-105 group flex items-center gap-2 border border-[#ff3b5c]/30'; s.textContent = 'Server Online & Connected'; s.className = 'text-[10px] font-bold text-[#00ff88] mt-4 uppercase tracking-widest z-10'; }
-    function setButtonStateOffline() { isServerOnline = false; const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); b.classList.remove('opacity-50', 'pointer-events-none'); b.querySelector('span').textContent = 'Initialize Server'; b.querySelector('i').className = 'fa-solid fa-power-off transition-transform'; b.className = 'relative overflow-hidden z-10 bg-black text-white px-8 py-3 rounded-full font-bold text-xs uppercase tracking-widest transition-all duration-300 hover:scale-105 group flex items-center gap-2'; s.textContent = 'Server Offline'; s.className = 'text-[10px] font-bold text-black/40 mt-4 uppercase tracking-widest z-10'; }
-    async function stopNodeServer() { const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); b.classList.add('opacity-50', 'pointer-events-none'); b.querySelector('span').textContent = 'Stopping...'; b.querySelector('i').className = 'fa-solid fa-circle-notch fa-spin'; s.textContent = 'Shutting down...'; try { await fetch('../stop_server.php', { method: 'POST' }); } catch (e) { } if (globalSocket) globalSocket.disconnect(); setTimeout(setButtonStateOffline, 1000); }
-    async function startNodeServer() { const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); b.classList.add('opacity-50', 'pointer-events-none'); b.querySelector('span').textContent = 'Starting...'; b.querySelector('i').className = 'fa-solid fa-power-off fa-spin'; s.textContent = 'Booting telemetry engine...'; try { const res = await fetch('../start_server.php', { method: 'POST' }); const data = await res.json(); if (data.success) { s.textContent = 'Server booted. Connecting...'; setTimeout(() => initWebSocket(), 1000); } else throw new Error(data.error); } catch (e) { s.textContent = 'Failed to start server.'; s.className = 'text-[10px] font-bold text-red-500 mt-4 uppercase tracking-widest z-10'; b.classList.remove('opacity-50', 'pointer-events-none'); b.querySelector('span').textContent = 'Retry Initialization'; b.querySelector('i').className = 'fa-solid fa-triangle-exclamation'; } }
+    
+    function setButtonStateOnline() { 
+      if (isServerOnline) return; // Prevent redundant updates
+      isServerOnline = true; 
+      const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); 
+      b.classList.remove('opacity-50', 'pointer-events-none'); 
+      b.querySelector('span').textContent = 'Stop Server'; 
+      b.querySelector('i').className = 'fa-solid fa-stop transition-transform'; 
+      b.className = 'relative overflow-hidden z-10 bg-[#ff3b5c]/10 text-[#ff3b5c] px-8 py-3 rounded-full font-bold text-xs uppercase tracking-widest transition-all duration-300 hover:scale-105 group flex items-center gap-2 border border-[#ff3b5c]/30'; 
+      s.textContent = 'Server Online & Connected'; 
+      s.className = 'text-[10px] font-bold text-[#00ff88] mt-4 uppercase tracking-widest z-10'; 
+      if (!globalSocket || !globalSocket.connected) initWebSocket();
+    }
+    
+    function setButtonStateOffline() { 
+      if (!isServerOnline) return; // Prevent redundant updates
+      isServerOnline = false; 
+      const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); 
+      b.classList.remove('opacity-50', 'pointer-events-none'); 
+      b.querySelector('span').textContent = 'Initialize Server'; 
+      b.querySelector('i').className = 'fa-solid fa-power-off transition-transform'; 
+      b.className = 'relative overflow-hidden z-10 bg-black text-white px-8 py-3 rounded-full font-bold text-xs uppercase tracking-widest transition-all duration-300 hover:scale-105 group flex items-center gap-2'; 
+      s.textContent = 'Server Offline'; 
+      s.className = 'text-[10px] font-bold text-black/40 mt-4 uppercase tracking-widest z-10'; 
+    }
+    
+    // Robust status checker
+    async function checkServerStatus() {
+      try {
+        const res = await fetch('http://127.0.0.1:3000/api/leaderboard?hospital_id=public', { method: 'GET', cache: 'no-store' });
+        if (res.ok) {
+          setButtonStateOnline();
+        } else {
+          setButtonStateOffline();
+        }
+      } catch (e) {
+        setButtonStateOffline();
+      }
+    }
+
+    async function stopNodeServer() { 
+      const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); 
+      b.classList.add('opacity-50', 'pointer-events-none'); 
+      b.querySelector('span').textContent = 'Stopping...'; 
+      b.querySelector('i').className = 'fa-solid fa-circle-notch fa-spin'; 
+      s.textContent = 'Shutting down...'; 
+      try { await fetch('../stop_server.php', { method: 'POST' }); } catch (e) { } 
+      if (globalSocket) globalSocket.disconnect(); 
+      setTimeout(checkServerStatus, 1000); 
+    }
+    
+    async function startNodeServer() { 
+      const b = document.getElementById('serverActionBtn'), s = document.getElementById('serverStatusText'); 
+      b.classList.add('opacity-50', 'pointer-events-none'); 
+      b.querySelector('span').textContent = 'Starting...'; 
+      b.querySelector('i').className = 'fa-solid fa-power-off fa-spin'; 
+      s.textContent = 'Booting telemetry engine...'; 
+      try { 
+        const res = await fetch('../start_server.php', { method: 'POST' }); 
+        const data = await res.json(); 
+        if (data.success) { 
+          s.textContent = 'Server booted. Connecting...'; 
+          setTimeout(checkServerStatus, 1500); 
+        } else throw new Error(data.error); 
+      } catch (e) { 
+        s.textContent = 'Failed to start server.'; 
+        s.className = 'text-[10px] font-bold text-red-500 mt-4 uppercase tracking-widest z-10'; 
+        b.classList.remove('opacity-50', 'pointer-events-none'); 
+        b.querySelector('span').textContent = 'Retry Initialization'; 
+        b.querySelector('i').className = 'fa-solid fa-triangle-exclamation'; 
+      } 
+    }
 
     // ── WebSocket ──────────────────────────────────────
+    let socketRetryCount = 0;
     function initWebSocket() {
       try {
+        if (typeof io === 'undefined') {
+          if (socketRetryCount++ < 10) return setTimeout(initWebSocket, 1000);
+          throw new Error('Socket.io not loaded');
+        }
         if (globalSocket && globalSocket.connected) return;
-        globalSocket = io('http://localhost:3000', { reconnectionAttempts: 3 });
-        globalSocket.on('connect', () => { globalSocket.emit('join_tenant', 'public'); document.getElementById('lastUpdate').innerHTML = `<i class="fa-solid fa-bolt text-[#00ff88]"></i> Socket Connected`; setButtonStateOnline(); });
+        globalSocket = io('http://127.0.0.1:3000', { reconnectionAttempts: 3 });
+        globalSocket.on('connect', () => { 
+          globalSocket.emit('join_tenant', 'public'); 
+          document.getElementById('lastUpdate').innerHTML = `<i class="fa-solid fa-bolt text-[#00ff88]"></i> Socket Connected`; 
+          setButtonStateOnline(); 
+        });
         
         globalSocket.on('new_score', (payload) => { 
           if(currentLeaderboardMode === 'surgery') {
@@ -1205,7 +1284,9 @@
         });
         
         globalSocket.on('disconnect', () => { document.getElementById('lastUpdate').innerHTML = `<i class="fa-solid fa-triangle-exclamation text-red-500"></i> Socket Disconnected`; setButtonStateOffline(); });
-        globalSocket.on('connect_error', () => setButtonStateOffline());
+        globalSocket.on('connect_error', () => {
+          // If socket fails to connect, we don't immediately set offline, let the polling handle it to prevent flickering
+        });
       } catch { setInterval(() => fetchData(false), 5000); }
     }
 
@@ -1216,6 +1297,11 @@
     document.addEventListener('DOMContentLoaded', () => {
       introAnimation();
       initChart();
+      
+      // Start server status polling (every 3 seconds) to ensure UI is always perfectly synced
+      checkServerStatus();
+      serverCheckInterval = setInterval(checkServerStatus, 3000);
+      
       fetchData(true).then(() => initWebSocket());
       document.addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('modalOverlay').classList.remove('open'); });
     });

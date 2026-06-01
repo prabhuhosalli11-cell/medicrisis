@@ -2,9 +2,10 @@
 header('Content-Type: application/json');
 
 try {
-    // Use absolute path and redirect stdout/stderr to a log file to avoid EPIPE crashes when popen closes
-    $cmd = 'start /B "" "C:\\Program Files\\nodejs\\node.exe" server.js > server.log 2>&1';
-    pclose(popen("cd " . __DIR__ . "\\backend && " . $cmd, "r"));
+    // Use PowerShell Start-Process to fully detach the Node server from the PHP/Apache process tree
+    $workingDir = __DIR__ . "\\backend";
+    $cmd = "powershell -WindowStyle Hidden -Command \"Start-Process node -ArgumentList 'server.js' -WorkingDirectory '$workingDir' -WindowStyle Hidden -RedirectStandardOutput '$workingDir\\server.log' -RedirectStandardError '$workingDir\\server_err.log'\"";
+    pclose(popen("start /B " . $cmd, "r"));
     
     echo json_encode(["success" => true, "message" => "Server started"]);
 } catch (Exception $e) {

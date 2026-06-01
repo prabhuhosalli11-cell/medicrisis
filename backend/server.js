@@ -23,7 +23,7 @@ const rawGeminiKey    = process.env.GEMINI_API_KEY  || '';
 const GEMINI_API_KEY  = rawGeminiKey.replace(/['"]/g, '').trim();
 const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY || '';
 
-const dbConfig = { host: 'localhost', user: 'root', password: '', database: 'medicrisis_db' };
+const dbConfig = { host: '127.0.0.1', user: 'root', password: '', database: 'medicrisis_db' };
 let pool;
 
 async function initDB() {

@@ -31,7 +31,7 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   // API calls — always network first
-  if (event.request.url.includes('/api/') || event.request.url.includes('localhost:3000')) {
+  if (event.request.url.includes('/api/') || event.request.url.includes('127.0.0.1:3000')) {
     event.respondWith(
       fetch(event.request).catch(() =>
         new Response(JSON.stringify({ error: 'Offline' }), { headers: { 'Content-Type': 'application/json' } })

@@ -569,7 +569,7 @@
       btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Authenticating…';
       document.getElementById('loginError').classList.add('hidden');
       try {
-        const res = await fetch('http://localhost:3000/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
+        const res = await fetch('http://127.0.0.1:3000/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: pwd }) });
         if (!res.ok) throw new Error();
         const { token } = await res.json();
         adminToken = token;
@@ -618,7 +618,7 @@
 
     async function loadAdminData() {
       try {
-        const endpoint = currentAdminMode === 'surgery' ? 'http://localhost:3000/api/admin/leaderboard' : 'http://localhost:3000/api/admin/anatomy/leaderboard';
+        const endpoint = currentAdminMode === 'surgery' ? 'http://127.0.0.1:3000/api/admin/leaderboard' : 'http://127.0.0.1:3000/api/admin/anatomy/leaderboard';
         const res = await fetch(endpoint, { headers: { Authorization: `Bearer ${adminToken}` } });
         if (res.status === 403 || res.status === 401) {
           sessionStorage.removeItem('admin_token');
@@ -705,8 +705,8 @@
       btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Generating…';
       try {
         const endpoint = currentAdminMode === 'surgery' 
-            ? 'http://localhost:3000/api/export/csv?hospital_id=public'
-            : 'http://localhost:3000/api/admin/anatomy/export';
+            ? 'http://127.0.0.1:3000/api/export/csv?hospital_id=public'
+            : 'http://127.0.0.1:3000/api/admin/anatomy/export';
         const res = await fetch(endpoint, { headers: { Authorization: `Bearer ${adminToken}` } });
         if (!res.ok) throw new Error();
         const blob = await res.blob();

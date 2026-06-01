@@ -383,8 +383,14 @@ app.post('/api/chat', async (req, res) => {
             systemInstruction: sysInstr
         });
 
+        let safeHistory = history || [];
+        // Gemini requires the first message in history to be from the 'user'
+        if (safeHistory.length > 0 && safeHistory[0].role !== 'user') {
+            safeHistory.shift();
+        }
+
         const chat = model.startChat({
-            history: history || []
+            history: safeHistory
         });
 
         const result = await chat.sendMessage(message);

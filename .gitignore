@@ -10,3 +10,7 @@ frontend/assets/images/*
 # Except the profile directory itself and its contents
 !frontend/assets/images/profile/
 !frontend/assets/images/profile/.gitkeep
+
+# Except the models directory and its images
+!frontend/assets/images/models/
+!frontend/assets/images/models/*

@@ -1,4 +1,4 @@
-require('dotenv').config();
+require('dotenv').config({ path: __dirname + '/.env' });
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -15,12 +15,12 @@ const io = new Server(server, { cors: { origin: '*', methods: ['GET', 'POST'] } 
 app.use(cors());
 app.use(express.json({ limit: '100mb' }));
 
-const SECRET_KEY      = process.env.SECRET_KEY      || 'vitalrush-super-secret-key';
-const JWT_SECRET      = process.env.JWT_SECRET      || 'vitalrush-jwt-secret';
-const rawAdmin        = process.env.ADMIN_PASSWORD;
-const ADMIN_PASSWORD  = (rawAdmin !== undefined && rawAdmin !== '') ? rawAdmin.replace(/['"]/g, '').trim() : 'medicrisis-admin-2026';
-const rawGeminiKey    = process.env.GEMINI_API_KEY  || '';
-const GEMINI_API_KEY  = rawGeminiKey.replace(/['"]/g, '').trim();
+const SECRET_KEY = process.env.SECRET_KEY || 'vitalrush-super-secret-key';
+const JWT_SECRET = process.env.JWT_SECRET || 'vitalrush-jwt-secret';
+const rawAdmin = process.env.ADMIN_PASSWORD;
+const ADMIN_PASSWORD = (rawAdmin !== undefined && rawAdmin !== '') ? rawAdmin.replace(/['"]/g, '').trim() : 'medicrisis-admin-2026';
+const rawGeminiKey = process.env.GEMINI_API_KEY || '';
+const GEMINI_API_KEY = rawGeminiKey.replace(/['"]/g, '').trim();
 const DEEPGRAM_API_KEY = process.env.DEEPGRAM_API_KEY || '';
 
 const dbConfig = { host: '127.0.0.1', user: 'root', password: '', database: 'medicrisis_db' };
@@ -58,8 +58,8 @@ async function initDB() {
             "ALTER TABLE leaderboard ADD INDEX  idx_hospital   (hospital_id)",
             "ALTER TABLE leaderboard ADD INDEX  idx_user       (user_id)",
             "ALTER TABLE leaderboard ADD INDEX  idx_score      (integrity_score DESC)",
-        ]) { try { await pool.query(sql); } catch (_) {} }
-        
+        ]) { try { await pool.query(sql); } catch (_) { } }
+
         await pool.query(`
             CREATE TABLE IF NOT EXISTS anatomy_leaderboard (
                 id               INT AUTO_INCREMENT PRIMARY KEY,
@@ -133,13 +133,13 @@ app.post('/api/telemetry', async (req, res) => {
         try { decoded = jwt.verify(auth.split(' ')[1], JWT_SECRET); }
         catch { return res.status(403).json({ error: 'Invalid or expired session token' }); }
 
-        const payload     = req.body;
-        const clientHash  = req.headers['x-signature'];
-        const serverHash  = crypto.createHmac('sha256', SECRET_KEY).update(JSON.stringify(payload)).digest('hex');
+        const payload = req.body;
+        const clientHash = req.headers['x-signature'];
+        const serverHash = crypto.createHmac('sha256', SECRET_KEY).update(JSON.stringify(payload)).digest('hex');
         if (!clientHash || clientHash !== serverHash)
             console.warn('⚠️  CRYPTO MISMATCH — bypassing for local testing.');
 
-        const aiDebrief  = await generateDebrief(payload);
+        const aiDebrief = await generateDebrief(payload);
         const hospitalId = decoded.hospitalId;
         const phaseFailed = payload.phase_failed || null;
 
@@ -148,7 +148,7 @@ app.post('/api/telemetry', async (req, res) => {
              (player_name, integrity_score, duration_seconds, surgery_status, hospital_id, ai_debrief, phase_failed)
              VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [payload.player_name, payload.integrity_score, payload.duration_seconds,
-             payload.surgery_status, hospitalId, aiDebrief, phaseFailed]
+            payload.surgery_status, hospitalId, aiDebrief, phaseFailed]
         );
 
         const newRecord = { ...payload, hospital_id: hospitalId, ai_debrief: aiDebrief, created_at: new Date().toISOString() };
@@ -163,7 +163,7 @@ app.post('/api/telemetry', async (req, res) => {
 app.get('/api/leaderboard', async (req, res) => {
     try {
         const hospitalId = req.query.hospital_id || 'public';
-        const isGlobal   = hospitalId === 'public';
+        const isGlobal = hospitalId === 'public';
         const [rows] = await pool.query(
             isGlobal
                 ? `SELECT id, player_name, integrity_score, duration_seconds, surgery_status,
@@ -197,7 +197,7 @@ app.post('/api/trend-analysis', async (req, res) => {
     try {
         const { player_name, sessions } = req.body;
         if (!sessions?.length) return res.status(400).json({ error: 'No session data' });
-        if (!GEMINI_API_KEY)   return res.json({ analysis: 'AI analysis unavailable.' });
+        if (!GEMINI_API_KEY) return res.json({ analysis: 'AI analysis unavailable.' });
 
         const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
         const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
@@ -237,7 +237,7 @@ app.post('/api/tts', async (req, res) => {
 app.get('/api/export/csv', requireAdmin, async (req, res) => {
     try {
         const hospitalId = req.query.hospital_id || 'public';
-        const isGlobal   = hospitalId === 'public';
+        const isGlobal = hospitalId === 'public';
         const [rows] = await pool.query(
             isGlobal
                 ? `SELECT id, player_name, integrity_score, duration_seconds, surgery_status,
@@ -248,10 +248,10 @@ app.get('/api/export/csv', requireAdmin, async (req, res) => {
             isGlobal ? [] : [hospitalId]
         );
 
-        const header = ['ID','Player Name','Integrity Score','Duration (sec)','Status','Hospital ID','Phase Failed','Timestamp'].join(',');
-        const csv    = [header, ...rows.map(r =>
+        const header = ['ID', 'Player Name', 'Integrity Score', 'Duration (sec)', 'Status', 'Hospital ID', 'Phase Failed', 'Timestamp'].join(',');
+        const csv = [header, ...rows.map(r =>
             [r.id, `"${r.player_name}"`, r.integrity_score, r.duration_seconds,
-             r.surgery_status, r.hospital_id, r.phase_failed || '', r.created_at].join(',')
+            r.surgery_status, r.hospital_id, r.phase_failed || '', r.created_at].join(',')
         )].join('\n');
 
         res.setHeader('Content-Type', 'text/csv');
@@ -322,7 +322,7 @@ ${dynamicStateMachine}
         let aiAudioBase64 = '';
         if (DEEPGRAM_API_KEY) {
             try {
-                const spokenText = responseText.replace(/TYPE:.*\n/gi,'').replace(/MESSAGE:|SCORE:|FEEDBACK:/gi,'').trim();
+                const spokenText = responseText.replace(/TYPE:.*\n/gi, '').replace(/MESSAGE:|SCORE:|FEEDBACK:/gi, '').trim();
                 const dgRes = await fetch('https://api.deepgram.com/v1/speak?model=aura-asteria-en', {
                     method: 'POST',
                     headers: { Authorization: `Token ${DEEPGRAM_API_KEY}`, 'Content-Type': 'application/json' },
@@ -348,14 +348,14 @@ app.post('/api/bone-summary', async (req, res) => {
 
         const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
         const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
-        
+
         const cleanName = boneName.replace(/_/g, ' ');
 
         const result = await model.generateContent(
             `You are a professional medical AI. The user has selected the anatomical structure: "${cleanName}". 
 Provide a very concise, 2-sentence clinical description of its function and importance. Be direct and professional.`
         );
-        
+
         res.json({ summary: result.response.text() });
     } catch (e) {
         console.error('Bone Summary Error:', e);
@@ -371,14 +371,14 @@ app.post('/api/chat', async (req, res) => {
         if (!GEMINI_API_KEY) return res.status(500).json({ error: 'AI Chat unavailable (No API Key).' });
 
         const genAI = new GoogleGenerativeAI(GEMINI_API_KEY);
-        
+
         // Define System Instruction
         let sysInstr = "You are mediCrisis AI, a highly advanced medical teaching assistant. Keep responses clinical, concise, and focused on anatomy.";
         if (context) {
             sysInstr += ` The user is currently inspecting the 3D structure: "${context}". If relevant, relate your answers to this structure.`;
         }
-        
-        const model = genAI.getGenerativeModel({ 
+
+        const model = genAI.getGenerativeModel({
             model: 'gemini-2.5-flash',
             systemInstruction: sysInstr
         });
@@ -408,15 +408,15 @@ app.post('/api/anatomy/telemetry', async (req, res) => {
         if (!player_name || score === undefined || !duration_seconds || !model_tested) {
             return res.status(400).json({ error: 'Missing anatomy telemetry data' });
         }
-        
+
         await pool.query(
             `INSERT INTO anatomy_leaderboard (player_name, score, duration_seconds, model_tested) VALUES (?, ?, ?, ?)`,
             [player_name, score, duration_seconds, model_tested]
         );
-        
+
         const newRecord = { player_name, score, duration_seconds, model_tested, created_at: new Date().toISOString() };
         io.to('public').emit('new_anatomy_score', newRecord);
-        
+
         res.status(201).json({ status: 'success' });
     } catch (err) {
         console.error('Anatomy Telemetry Error:', err);
@@ -447,8 +447,8 @@ app.get('/api/admin/anatomy/leaderboard', requireAdmin, async (req, res) => {
 app.get('/api/admin/anatomy/export', requireAdmin, async (req, res) => {
     try {
         const [rows] = await pool.query(`SELECT * FROM anatomy_leaderboard ORDER BY created_at DESC`);
-        const header = ['ID','Player Name','Score','Duration (sec)','Model Tested','Timestamp'].join(',');
-        const csv    = [header, ...rows.map(r =>
+        const header = ['ID', 'Player Name', 'Score', 'Duration (sec)', 'Model Tested', 'Timestamp'].join(',');
+        const csv = [header, ...rows.map(r =>
             [r.id, `"${r.player_name}"`, r.score, r.duration_seconds, `"${r.model_tested}"`, r.created_at].join(',')
         )].join('\n');
 

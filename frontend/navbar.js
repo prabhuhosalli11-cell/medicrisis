@@ -26,7 +26,7 @@ class MedicrisisNavbar extends HTMLElement {
     if (!rightContent) {
       if (isHome) {
         rightContent = `
-          <a href="#cta" class="hover-trigger magnetic-btn relative overflow-hidden text-[10px] sm:text-xs bg-black text-white px-6 py-3 rounded-full font-bold tracking-widest uppercase transition-all duration-300 group shadow-[0_10px_20px_rgba(0,0,0,.15)] hover:shadow-[0_15px_30px_rgba(0,0,0,.3)] hover:scale-105 inline-block font-doto">
+          <a href="medicrisisvr://launch" class="hover-trigger magnetic-btn relative overflow-hidden text-[10px] sm:text-xs bg-black text-white px-6 py-3 rounded-full font-bold tracking-widest uppercase transition-all duration-300 group shadow-[0_10px_20px_rgba(0,0,0,.15)] hover:shadow-[0_15px_30px_rgba(0,0,0,.3)] hover:scale-105 inline-block font-doto">
             <span class="relative z-10 flex items-center gap-2"><i class="fa-solid fa-play text-[10px]"></i> Launch VR</span>
             <div class="absolute inset-0 bg-gradient-to-r from-transparent via-white/30 to-transparent -translate-x-[150%] group-hover:animate-[shimmer_1.5s_infinite] skew-x-[-20deg]"></div>
           </a>

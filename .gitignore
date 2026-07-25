@@ -1,16 +1,15 @@
-# Security
-.env
-
-# Dependencies
+# Node
 node_modules/
 
-# Ignore all images in the frontend/assets/images directory
-frontend/assets/images/*
+# Environment
+.env
 
-# Except the profile directory itself and its contents
-!frontend/assets/images/profile/
-!frontend/assets/images/profile/.gitkeep
+# Logs
+*.log
 
-# Except the models directory and its images
-!frontend/assets/images/models/
-!frontend/assets/images/models/*
+# OS
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
